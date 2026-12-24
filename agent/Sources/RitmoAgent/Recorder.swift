@@ -1,0 +1,116 @@
+import AppKit
+import RitmoCore
+
+/// Feeds the tracker from macOS and writes finished segments to the queue. Main thread only.
+final class Recorder {
+    static let sampleInterval: TimeInterval = 15
+
+    private let store: SegmentStore
+    private var tracker = Tracker()
+    private var meter = BusyMeter()
+    private var current: (ref: AppRef, pid: pid_t)?
+    private var pauses: Set<String> = []
+    private var timer: Timer?
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+    var onWake: () -> Void = {}
+
+    var isPaused: Bool { !pauses.isEmpty }
+    private let logTicks = UserDefaults.standard.bool(forKey: "logTicks")
+
+    init(store: SegmentStore) { self.store = store }
+
+    func start() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        observe(workspace, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.sample() }
+        observe(workspace, NSWorkspace.willSleepNotification) { [weak self] in self?.pause("sleep") }
+        observe(workspace, NSWorkspace.didWakeNotification) { [weak self] in
+            self?.resume("sleep")
+            self?.onWake()
+        }
+        observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.pause("switched user") }
+        observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { [weak self] in self?.resume("switched user") }
+        let system = DistributedNotificationCenter.default()
+        observe(system, Notification.Name("com.apple.screenIsLocked")) { [weak self] in self?.pause("locked") }
+        observe(system, Notification.Name("com.apple.screenIsUnlocked")) { [weak self] in self?.resume("locked") }
+
+        let timer = Timer(timeInterval: Self.sampleInterval, repeats: true) { [weak self] _ in self?.sample() }
+        timer.tolerance = 5 // lets macOS group wake-ups and save power
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        sample()
+    }
+
+    /// Closes the open segment. Called before sleep, lock, logout and quit.
+    func finish() {
+        sample()
+        save(tracker.stop())
+        meter.reset()
+        current = nil
+    }
+
+    func activeSecondsToday() -> TimeInterval {
+        guard (try? store.value(for: "active_day")) == Self.today() else { return 0 }
+        return (try? store.value(for: "active_seconds")).flatMap { $0 }.flatMap(Double.init) ?? 0
+    }
+
+    private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ action: @escaping () -> Void) {
+        observers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { _ in action() }))
+    }
+
+    private func pause(_ reason: String) {
+        if pauses.isEmpty { finish() }
+        pauses.insert(reason)
+    }
+
+    private func resume(_ reason: String) {
+        pauses.remove(reason)
+        sample()
+    }
+
+    private func sample() {
+        guard pauses.isEmpty else { return }
+        let idle = System.idleSeconds()
+        // Checking CPU only matters for an editor that has been left alone for a while.
+        var busy = false
+        if let current, current.ref.isEditor, idle > 30 {
+            busy = meter.isBusy(pid: current.pid)
+        } else {
+            meter.reset()
+        }
+        let front = System.frontmostApp()
+        let now = Date()
+        save(tracker.sample(now: now, app: front?.ref, idleSeconds: idle, busy: busy))
+        current = front
+        if logTicks { log("\(now.timeIntervalSince1970) idle=\(Int(idle)) busy=\(busy) app=\(front?.ref.id ?? "-")") }
+    }
+
+    private func save(_ segments: [Segment]) {
+        guard !segments.isEmpty else { return }
+        do {
+            try store.append(segments, now: Date())
+            let active = segments.filter { $0.state == .active }.reduce(0) { $0 + $1.duration }
+            let total = activeSecondsToday() + active
+            try store.setValue(Self.today(), for: "active_day")
+            try store.setValue(String(total), for: "active_seconds")
+        } catch {
+            NSLog("Ritmo: could not save activity: \(error)")
+        }
+    }
+
+    private static func today() -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        return "\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+    }
+
+    /// Diagnostic only: `defaults write studio.ritmo.agent logTicks -bool true`.
+    private func log(_ line: String) {
+        let data = Data((line + "\n").utf8)
+        if let handle = try? FileHandle(forWritingTo: Files.tickLog) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: Files.tickLog)
+        }
+    }
+}

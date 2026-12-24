@@ -1,0 +1,70 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+-- Undone by the rollback at the end.
+truncate public.segments, public.devices, public.employees, public.admins, public.app_categories;
+select plan(17);
+
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
+insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000a1');
+insert into public.employees (id, name) values
+  ('00000000-0000-0000-0000-0000000000e1', 'Ana'), ('00000000-0000-0000-0000-0000000000e2', 'Bia');
+insert into public.devices (id, employee_id, name, token_hash) values
+  ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000e1', 'Mac', private.hash_token('good'));
+update public.settings set time_zone = 'America/Sao_Paulo', upload_interval_minutes = 20;
+
+-- 02:00 UTC yesterday is 23:00 the day before in Sao Paulo (UTC-3).
+create function pg_temp.at(p interval) returns timestamptz language sql as
+  $$ select (date_trunc('day', now() at time zone 'UTC') - interval '1 day' + p) at time zone 'UTC' $$;
+create function pg_temp.seg(n int, app text, state text, a interval, b interval) returns jsonb language sql as
+  $$ select jsonb_build_object('id', '10000000-0000-0000-0000-00000000000' || n, 'app_id', app, 'app_name', app,
+       'state', state, 'started_at', pg_temp.at(a), 'ended_at', pg_temp.at(b)) $$;
+create temp table batch as select jsonb_build_array(
+  pg_temp.seg(1, 'com.adobe.LightroomClassicCC7', 'active', '2:00', '2:05'),
+  pg_temp.seg(2, 'com.adobe.Photoshop', 'active', '12:00', '12:04'),
+  pg_temp.seg(3, 'com.apple.Safari', 'active', '12:04', '12:05'),
+  pg_temp.seg(4, 'com.adobe.LightroomClassicCC7', 'processing', '12:05', '12:10'),
+  pg_temp.seg(5, 'com.adobe.LightroomClassicCC7', 'idle', '12:10', '12:13')) as j;
+
+select is(public.ingest('good', (select j from batch), '1.0'),
+  '{"accepted":5,"duplicates":0,"rejected":0,"upload_interval_minutes":20}'::jsonb, 'first send stored');
+select is(public.ingest('good', (select j from batch), '1.0'),
+  '{"accepted":0,"duplicates":5,"rejected":0,"upload_interval_minutes":20}'::jsonb, 'second send ignored');
+select is((select count(*)::int from public.segments), 5, 'no double counting');
+
+select is(public.ingest('good', jsonb_build_array(
+    '{"id":"nope"}'::jsonb, '"text"'::jsonb, 'null'::jsonb,
+    pg_temp.seg(6, 'x', 'sleeping', '13:00', '13:01'),
+    pg_temp.seg(6, 'x', 'active', '13:01', '13:00'),
+    pg_temp.seg(6, 'x', 'active', '13:00', '15:00'),
+    pg_temp.seg(6, 'x', 'active', '-2000:00', '-1999:59'),
+    pg_temp.seg(6, 'x', 'active', '100:00', '100:01'),
+    pg_temp.seg(7, 'com.apple.Safari', 'active', '13:00', '13:01'))) - 'upload_interval_minutes',
+  '{"accepted":1,"duplicates":0,"rejected":8}'::jsonb, 'bad rows skipped, good row kept');
+select throws_ok($$select public.ingest('good', '{}')$$, 'PT400', null, 'non-array refused');
+select throws_ok($$select public.ingest('good', (select jsonb_agg(1) from generate_series(1, 501)))$$, 'PT400', null, 'oversized batch refused');
+select isnt((select last_seen_at from public.devices), null, 'last seen updated');
+select is((select agent_version from public.devices), '1.0', 'version kept when omitted');
+
+update public.devices set employee_id = '00000000-0000-0000-0000-0000000000e2';
+select is((select count(*)::int from public.segments where employee_id = '00000000-0000-0000-0000-0000000000e1'), 6, 'reassigning keeps history');
+
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+create temp table s as select * from public.daily_summary((now() - interval '4 days')::date, (now() + interval '1 day')::date);
+select is((select count(*)::int from s), 2, 'late-night work lands on the local day');
+select results_eq('select lightroom, photoshop, other, processing, idle from s order by day',
+  $$values (300::bigint,0::bigint,0::bigint,0::bigint,0::bigint), (0,240,120,300,180)$$, 'totals by category and state');
+insert into public.app_categories values ('com.apple.Safari', 'photoshop');
+select is((select sum(photoshop)::int from public.daily_summary((now() - interval '4 days')::date, now()::date)), 360, 'category override applies');
+select is((select seconds::int from public.top_apps('00000000-0000-0000-0000-0000000000e1', (now() - interval '4 days')::date, now()::date) limit 1), 300, 'top app');
+select is((select count(*)::int from public.day_timeline('00000000-0000-0000-0000-0000000000e1', pg_temp.at('12:00')::date)), 5, 'timeline for one day');
+
+select throws_ok($$update public.settings set time_zone = 'Mars/Base'$$, '22023', null, 'bad time zone refused');
+select throws_ok($$update public.settings set upload_interval_minutes = 1$$, '23514', null, 'interval limited');
+
+insert into public.segments (id, device_id, employee_id, app_id, app_name, state, started_at, ended_at)
+  select gen_random_uuid(), id, employee_id, 'old', 'old', 'active', now() - interval '13 months', now() - interval '13 months' + interval '1 minute' from public.devices;
+select private.purge_old_segments();
+select is((select count(*)::int from public.segments where app_id = 'old'), 0, 'old data purged');
+
+select * from finish();
+rollback;
