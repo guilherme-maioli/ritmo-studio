@@ -39,3 +39,4 @@ A clock icon appears in the menu bar, and the agent starts at every login. Repea
 each Mac; there is no need to build again.
 
 Updating, removing and the test checklist are in [docs/setup.md](docs/setup.md).
+The full project context, for people and for Claude Code, is in [CLAUDE.md](CLAUDE.md).
