@@ -22,10 +22,11 @@ insert into public.devices (id, employee_id, name, token_hash, agent_version, la
 
 -- Weekdays, 09:00-13:00 and 14:00-18:00 UTC, in 5-minute segments, for the past 45 days.
 select setseed(0.42);
-insert into public.segments (id, device_id, employee_id, app_id, app_name, state, started_at, ended_at)
+insert into public.segments (id, device_id, employee_id, app_id, app_name, state, started_at, ended_at, mouse_seconds, screen_on)
 select gen_random_uuid(), d.id, d.employee_id, a.app_id, a.app_name,
   case when r.idle < 0.12 then 'idle' when r.idle < 0.17 and a.app_id like 'com.adobe.%' then 'processing' else 'active' end,
-  g.t, g.t + interval '5 minutes'
+  g.t, g.t + interval '5 minutes',
+  case when r.idle < 0.17 then 0 else 60 + 180 * r.pick end, r.idle >= 0.03
 from public.devices d
 cross join generate_series(date_trunc('day', now()) - interval '45 days', now() - interval '10 minutes', interval '5 minutes') g(t)
 cross join lateral (select random() as pick, random() as idle, d.id, g.t) r

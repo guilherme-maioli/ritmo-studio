@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type Block, type Studio, KINDS, activeOf, dailySummary, dayTimeline, kindOf, sumRows, topApps, totalOf } from './data'
+import { type Block, type Studio, KINDS, activeOf, dailySummary, dayTimeline, kindOf, sumExtras, sumRows, topApps, totalOf } from './data'
 import { type Period, daysIn, duration, label, rangeOf } from './dates'
 import { ErrorNote, Legend, TotalsTip, hourTicks, useLoad, useTip } from './ui'
 
@@ -19,6 +19,7 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
   const days = daysIn(range)
   const byDay = new Map(data.rows.map((r) => [r.day, r]))
   const sum = sumRows(data.rows)
+  const extras = sumExtras(data.rows)
   const ticks = hourTicks(Math.max(...data.rows.map(totalOf), 0))
   const max = ticks.at(-1)! * 3600
   const inRange = (d: string | null): d is string => d !== null && d >= range.from && d <= range.to
@@ -35,6 +36,8 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
         <div className="card tile"><span>Average per recorded day</span><strong>{duration(data.rows.length ? activeOf(sum) / data.rows.length : 0)}</strong></div>
         <div className="card tile"><span>Processing</span><strong>{duration(sum.processing)}</strong></div>
         <div className="card tile"><span>Idle</span><strong>{duration(sum.idle)}</strong></div>
+        <div className="card tile"><span>Screen time</span><strong>{duration(extras.screen)}</strong></div>
+        <div className="card tile"><span>Mouse moving</span><strong>{duration(extras.mouse)}</strong></div>
       </div>
       {period !== 'day' && (
         <section className="card">
@@ -64,10 +67,11 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
           <details>
             <summary>Show as table</summary>
             <table>
-              <thead><tr><th>Day</th><th className="n">Active</th>{KINDS.map((k) => <th key={k.key} className="n">{k.label}</th>)}</tr></thead>
+              <thead><tr><th>Day</th><th className="n">Active</th>{KINDS.map((k) => <th key={k.key} className="n">{k.label}</th>)}<th className="n">Screen time</th><th className="n">Mouse moving</th></tr></thead>
               <tbody>{data.rows.map((r) => (
                 <tr key={r.day}><td>{label(r.day, { weekday: 'short', day: 'numeric', month: 'short' })}</td><td className="n"><b>{duration(activeOf(r))}</b></td>
-                  {KINDS.map((k) => <td key={k.key} className="n">{duration(r[k.key])}</td>)}</tr>
+                  {KINDS.map((k) => <td key={k.key} className="n">{duration(r[k.key])}</td>)}
+                  <td className="n">{duration(r.screen)}</td><td className="n">{duration(r.mouse)}</td></tr>
               ))}</tbody>
             </table>
           </details>

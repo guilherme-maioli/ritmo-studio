@@ -165,6 +165,58 @@ final class TrackerTests: XCTestCase {
         }
     }
 
+    func testMouseTimeStaysWithItsAppAndNeverExceedsDuration() {
+        var t = Tracker()
+        var out: [Segment] = []
+        func at(_ s: Double) -> Date { Date(timeIntervalSince1970: s) }
+        out += t.sample(now: at(0), app: lightroom, idleSeconds: 0, busy: false)
+        out += t.sample(now: at(100), app: photoshop, idleSeconds: 0, busy: false, mouseSeconds: 40)
+        out += t.sample(now: at(200), app: photoshop, idleSeconds: 50, busy: false, mouseSeconds: 20) // moved, then stopped
+        out += t.sample(now: at(300), app: photoshop, idleSeconds: 0, busy: false, mouseSeconds: 9999)
+        out += t.stop()
+        XCTAssertEqual(out.map(\.app), [lightroom, photoshop])
+        XCTAssertEqual(out.map(\.duration), [100, 200])
+        XCTAssertEqual(out[0].mouseSeconds, 40, accuracy: 0.001)
+        XCTAssertEqual(out[1].mouseSeconds, 120, accuracy: 0.001)
+    }
+
+    func testMouseTimeSurvivesSplitting() {
+        var t = Tracker()
+        var out = t.sample(now: Date(timeIntervalSince1970: 0), app: lightroom, idleSeconds: 0, busy: false)
+        for i in 1...10 {
+            out += t.sample(now: Date(timeIntervalSince1970: Double(i) * 110), app: lightroom, idleSeconds: 0, busy: false, mouseSeconds: 55)
+        }
+        out += t.stop()
+        XCTAssertEqual(out.map(\.mouseSeconds).reduce(0, +), 550, accuracy: 0.001)
+        XCTAssertTrue(out.allSatisfy { $0.mouseSeconds <= $0.duration && $0.duration <= 300 })
+    }
+
+    func testDisplayOffIsSeparateFromScreenTime() {
+        var t = Tracker()
+        var out = t.sample(now: Date(timeIntervalSince1970: 0), app: lightroom, idleSeconds: 1000, busy: false)
+        out += t.sample(now: Date(timeIntervalSince1970: 60), app: lightroom, idleSeconds: 1060, busy: true, screenOn: true)
+        out += t.sample(now: Date(timeIntervalSince1970: 160), app: lightroom, idleSeconds: 1160, busy: true, screenOn: false)
+        out += t.stop()
+        XCTAssertEqual(out.map(\.screenOn), [true, false])
+        XCTAssertEqual(out.map(\.duration), [60, 100])
+        XCTAssertEqual(out.map(\.state), [.processing, .processing])
+    }
+
+    func testMouseMeterCountsOnlyMovingSeconds() {
+        var m = MouseMeter()
+        m.check(uptime: 100, secondsSinceMovement: 0) // first check only sets the start
+        m.check(uptime: 101, secondsSinceMovement: 0.2)
+        m.check(uptime: 102, secondsSinceMovement: 1.2)
+        m.check(uptime: 103, secondsSinceMovement: 0.9)
+        XCTAssertEqual(m.take(), 2, accuracy: 0.001)
+        XCTAssertEqual(m.take(), 0)
+        m.check(uptime: 113, secondsSinceMovement: 1) // a late check is capped
+        XCTAssertEqual(m.take(), 1.5, accuracy: 0.001)
+        m.pause()
+        m.check(uptime: 200, secondsSinceMovement: 0)
+        XCTAssertEqual(m.take(), 0)
+    }
+
     func testEditorDetection() {
         XCTAssertTrue(lightroom.isEditor)
         XCTAssertTrue(AppRef(id: "com.adobe.mas.lightroomCC", name: "").isEditor)

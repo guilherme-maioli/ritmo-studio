@@ -1,4 +1,4 @@
-import { type Studio, KINDS, activeOf, dailySummary, isStale, sumRows, totalOf } from './data'
+import { type Studio, KINDS, activeOf, dailySummary, isStale, sumExtras, sumRows, totalOf } from './data'
 import { type Period, ago, comparison, duration, rangeOf } from './dates'
 import { ErrorNote, Legend, TotalsTip, hourTicks, useLoad, useTip } from './ui'
 
@@ -21,7 +21,7 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
       const change = finished.length && old.length ? activeOf(sumRows(finished)) - activeOf(sumRows(old)) : null
       const macs = studio.devices.filter((d) => d.employee_id === e.id && !d.revoked_at)
       const seen = macs.map((d) => d.last_seen_at).filter((s) => s !== null).sort().at(-1)
-      return { ...e, hasData: rows.length > 0, totals: sumRows(rows), change, macs, seen }
+      return { ...e, hasData: rows.length > 0, totals: sumRows(rows), extras: sumExtras(rows), change, macs, seen }
     })
     .filter((p) => p.active || p.hasData)
   const ticks = hourTicks(Math.max(...people.map((p) => totalOf(p.totals)), 0))
@@ -66,7 +66,7 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
       <section className="card scroll">
         <table>
           <thead><tr>
-            <th>Employee</th><th className="n">Active</th>
+            <th>Employee</th><th className="n">Screen time</th><th className="n">Active</th><th className="n">Mouse moving</th>
             <th className="n">vs previous {period}</th>
             {KINDS.map((k) => <th key={k.key} className="n">{k.label}</th>)}<th className="gap">Last seen</th>
           </tr></thead>
@@ -74,7 +74,9 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
             {people.map((p) => (
                 <tr key={p.id}>
                   <td><a href={`#/employee/${p.id}`}>{p.name}</a></td>
+                  <td className="n">{p.hasData ? duration(p.extras.screen) : '–'}</td>
                   <td className="n"><b>{p.hasData ? duration(activeOf(p.totals)) : '–'}</b></td>
+                  <td className="n">{p.hasData ? duration(p.extras.mouse) : '–'}</td>
                   <td className="n">{p.change === null ? '–' : `${p.change < 0 ? '−' : '+'}${duration(Math.abs(p.change))}`}</td>
                   {KINDS.map((k) => <td key={k.key} className="n">{p.hasData ? duration(p.totals[k.key]) : '–'}</td>)}
                   <td className="gap">{p.seen ? ago(p.seen) : p.macs.length ? 'Not connected yet' : 'No Mac'}</td>
@@ -83,7 +85,7 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
           </tbody>
         </table>
       </section>
-      <p className="note">Active is time in Lightroom, Photoshop and other apps. Processing is an editor working without input, such as an export. Neither processing nor idle counts as active. The comparison uses finished days only, so today is left out.</p>
+      <p className="note">Active is time in Lightroom, Photoshop and other apps. Processing is an editor working without input, such as an export. Neither processing nor idle counts as active. Screen time is all time with the Mac unlocked and the display on. Mouse moving is extra detail, not a measure of work: keyboard shortcuts and looking at photos do not move the mouse. The comparison uses finished days only, so today is left out.</p>
     </div>
   )
 }

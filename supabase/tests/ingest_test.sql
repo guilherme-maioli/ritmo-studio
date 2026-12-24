@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 -- Undone by the rollback at the end.
 truncate public.segments, public.devices, public.employees, public.admins, public.app_categories;
-select plan(17);
+select plan(21);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
 insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000a1');
@@ -53,6 +53,16 @@ create temp table s as select * from public.daily_summary((now() - interval '4 d
 select is((select count(*)::int from s), 2, 'late-night work lands on the local day');
 select results_eq('select lightroom, photoshop, other, processing, idle from s order by day',
   $$values (300::bigint,0::bigint,0::bigint,0::bigint,0::bigint), (0,240,120,300,180)$$, 'totals by category and state');
+select is((select sum(screen)::int from s), 1140, 'segments without the new fields count as screen on');
+select is((select sum(mouse)::int from s), 0, 'and as no mouse movement');
+select is(public.ingest('good', jsonb_build_array(
+    pg_temp.seg(8, 'm', 'active', '15:00', '15:01') || '{"mouse_seconds":45.5,"screen_on":true}',
+    pg_temp.seg(9, 'm', 'processing', '15:01', '15:06') || '{"mouse_seconds":0,"screen_on":false}',
+    '{"id":"10000000-0000-0000-0000-0000000000aa"}'::jsonb || (pg_temp.seg(0, 'm', 'active', '15:06', '15:07') - 'id') || '{"mouse_seconds":60.04}',
+    pg_temp.seg(0, 'm', 'active', '15:07', '15:08') || '{"mouse_seconds":-5}')) - 'upload_interval_minutes',
+  '{"accepted":3,"duplicates":0,"rejected":1}'::jsonb, 'mouse and screen fields accepted, negative refused');
+select results_eq($$select sum(screen)::int, sum(mouse)::int from public.daily_summary((now() - interval '4 days')::date, now()::date)
+    where employee_id = '00000000-0000-0000-0000-0000000000e2'$$, $$values (120, 106)$$, 'display off is not screen time; mouse time is capped');
 insert into public.app_categories values ('com.apple.Safari', 'photoshop');
 select is((select sum(photoshop)::int from public.daily_summary((now() - interval '4 days')::date, now()::date)), 360, 'category override applies');
 select is((select seconds::int from public.top_apps('00000000-0000-0000-0000-0000000000e1', (now() - interval '4 days')::date, now()::date) limit 1), 300, 'top app');

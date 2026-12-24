@@ -17,6 +17,15 @@ enum System {
         return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInput)
     }
 
+    /// Seconds since the pointer last moved, by mouse, trackpad or pen, including dragging.
+    /// Only the time is read, never the position.
+    static func secondsSincePointerMoved() -> TimeInterval {
+        let types: [CGEventType] = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .tabletPointer]
+        return types.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? .infinity
+    }
+
+    static func isDisplayOn() -> Bool { CGDisplayIsAsleep(CGMainDisplayID()) == 0 }
+
     /// Total CPU seconds a process has used, or nil when macOS will not say.
     static func cpuSeconds(pid: pid_t) -> Double? {
         var info = rusage_info_v2()

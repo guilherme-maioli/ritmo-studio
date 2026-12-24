@@ -1,3 +1,4 @@
+import CSQLite
 import XCTest
 @testable import RitmoCore
 
@@ -5,7 +6,8 @@ private func makeSegments(_ n: Int, start: Double = 1_800_000_000) -> [Segment] 
     (0..<n).map {
         let t = Date(timeIntervalSince1970: start + Double($0) * 10)
         return Segment(app: AppRef(id: "com.adobe.LightroomClassicCC7", name: "Adobe Lightroom Classic"),
-                       state: .active, start: t, end: t.addingTimeInterval(10))
+                       state: .active, start: t, end: t.addingTimeInterval(10),
+                       screenOn: $0 % 2 == 0, mouseSeconds: 2.5)
     }
 }
 
@@ -41,6 +43,21 @@ final class StoreAndUploaderTests: XCTestCase {
         let segments = makeSegments(3)
         try SQLiteStore(path: path).append(segments, now: now)
         XCTAssertEqual(try SQLiteStore(path: path).oldest(limit: 10), segments)
+    }
+
+    func testQueueFromVersion1IsUpgraded() throws {
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, """
+            CREATE TABLE segments (seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, app_id TEXT NOT NULL,
+              app_name TEXT NOT NULL, state TEXT NOT NULL, start REAL NOT NULL, end REAL NOT NULL);
+            INSERT INTO segments VALUES (1, '\(UUID().uuidString)', 'a', 'A', 'active', 1800000000, 1800000010);
+            """, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        let store = try SQLiteStore(path: path)
+        try store.append(makeSegments(1), now: now)
+        XCTAssertEqual(try store.oldest(limit: 5).map(\.mouseSeconds), [0, 2.5])
+        XCTAssertEqual(try store.oldest(limit: 5).map(\.screenOn), [true, true])
     }
 
     func testDamagedFileIsSetAside() throws {

@@ -102,9 +102,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.messageText = "What Ritmo records"
         alert.informativeText = """
             Recorded: the name of the app in front, whether you are active, idle or the editor is \
-            processing, and the start and end times. The studio admin can see this.
+            processing, the start and end times, how long the display is on, and how long the mouse or pen \
+            is moving. The studio admin can see this.
 
-            Never recorded: window titles, websites, file names, what you type, or your screen.
+            Never recorded: window titles, websites, file names, what you type, what is on your \
+            screen, where the pointer goes, or what you click.
 
             Nothing is recorded while the Mac is asleep, locked or logged out.
             """

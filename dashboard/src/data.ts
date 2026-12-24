@@ -14,7 +14,9 @@ export type Device = {
 }
 export type Settings = { time_zone: string; upload_interval_minutes: number }
 export type Totals = Record<Kind, number>
-export type DayRow = Totals & { employee_id: string; day: string }
+/** Measured across the kinds above, so never add these to them. */
+export type Extras = { screen: number; mouse: number }
+export type DayRow = Totals & Extras & { employee_id: string; day: string }
 export type AppRow = { app_id: string; app_name: string; category: Category; seconds: number }
 export type KnownApp = { app_id: string; app_name: string; category: Category }
 export type Block = { app_name: string; category: Category; state: 'active' | 'idle' | 'processing'; started_at: string; ended_at: string }
@@ -36,6 +38,9 @@ export function sumRows(rows: Totals[]): Totals {
   for (const row of rows) for (const { key } of KINDS) sum[key] += row[key]
   return sum
 }
+
+export const sumExtras = (rows: Extras[]): Extras =>
+  rows.reduce((sum, r) => ({ screen: sum.screen + r.screen, mouse: sum.mouse + r.mouse }), { screen: 0, mouse: 0 })
 
 /** Joins the agent's short segments back into continuous blocks for display. */
 export function mergeBlocks(blocks: Block[]): Block[] {

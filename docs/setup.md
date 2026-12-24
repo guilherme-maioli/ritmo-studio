@@ -63,6 +63,8 @@ deletes unsent activity.
 - [ ] After a restart the clock icon appears and the dashboard's "Last seen" updates
 - [ ] Lightroom, then Photoshop, then 6 minutes away: the timeline matches
 - [ ] Working only with a pen tablet counts as active
+- [ ] Mouse time grows with mouse, trackpad and pen, and barely moves while only typing
+- [ ] Display off (not locked) adds no screen time
 - [ ] A long Lightroom export, hands off, shows as processing
 - [ ] Wi-Fi off for 20 minutes, restart while offline, reconnect: nothing missing or doubled
 - [ ] Changing the interval in the dashboard works after the next upload
@@ -81,6 +83,8 @@ deletes unsent activity.
 
 ## Good to know
 
+- Mouse time is not work time: keyboard shortcuts and studying a photo do not move the mouse. After a
+  pause of a minute or more, up to about 20 seconds of movement can be missed.
 - The free Supabase plan can pause a project after about a week without activity, such as a holiday.
   Resume it in Supabase. The Macs keep up to 30 days of unsent activity.
 - Reading or video calls without touching the Mac for 5 minutes count as idle.

@@ -25,12 +25,19 @@ public struct Segment: Equatable {
     public let state: ActivityState
     public let start: Date
     public let end: Date
-    public init(id: UUID = UUID(), app: AppRef, state: ActivityState, start: Date, end: Date) {
+    /// False while the display is off, for example during an overnight export.
+    public let screenOn: Bool
+    /// How long the pointer was moving. Never more than the duration.
+    public let mouseSeconds: TimeInterval
+    public init(id: UUID = UUID(), app: AppRef, state: ActivityState, start: Date, end: Date,
+                screenOn: Bool = true, mouseSeconds: TimeInterval = 0) {
         self.id = id
         self.app = app
         self.state = state
         self.start = start
         self.end = end
+        self.screenOn = screenOn
+        self.mouseSeconds = mouseSeconds
     }
 
     public var duration: TimeInterval { end.timeIntervalSince(start) }
@@ -53,6 +60,8 @@ public struct Tracker {
         var start: Date
         var end: Date
         var busy: Bool
+        var screenOn: Bool
+        var mouse: TimeInterval
     }
 
     private var lastSample: Date?
@@ -65,8 +74,9 @@ public struct Tracker {
 
     /// `app` is in front from `now` on; the time since the previous sample belongs to the previous
     /// app, so call this on every app switch as well as on the timer.
-    /// `busy` says whether the previous app used heavy CPU since the previous sample.
-    public mutating func sample(now: Date, app newApp: AppRef?, idleSeconds: TimeInterval, busy: Bool) -> [Segment] {
+    /// `busy`, `screenOn` and `mouseSeconds` also describe the time since the previous sample.
+    public mutating func sample(now: Date, app newApp: AppRef?, idleSeconds: TimeInterval, busy: Bool,
+                                screenOn: Bool = true, mouseSeconds: TimeInterval = 0) -> [Segment] {
         var finished: [Segment] = []
         defer {
             lastSample = now
@@ -77,7 +87,8 @@ public struct Tracker {
         guard gap >= 0, gap <= Self.maxGap else { return stop() }
 
         if let app, gap > 0 {
-            pending.append(Piece(app: app, start: previous, end: now, busy: busy))
+            pending.append(Piece(app: app, start: previous, end: now, busy: busy, screenOn: screenOn,
+                                 mouse: min(max(mouseSeconds, 0), gap)))
         }
         let lastInput = now.addingTimeInterval(-max(0, idleSeconds))
         if lastInput > previous {
@@ -108,9 +119,12 @@ public struct Tracker {
             }
             let end = min(piece.end, limit)
             let state: ActivityState = !idle ? .active : (piece.busy ? .processing : .idle)
-            finished += extend(app: piece.app, state: state, start: piece.start, end: end)
+            // Movement is input, so all of it happened before the limit set by the last input.
+            let mouse = min(piece.mouse, end.timeIntervalSince(piece.start))
+            finished += extend(piece, state: state, end: end, mouse: mouse)
             if end < piece.end {
                 piece.start = end
+                piece.mouse = 0
                 rest.append(piece)
             }
         }
@@ -118,24 +132,30 @@ public struct Tracker {
         return finished
     }
 
-    private mutating func extend(app: AppRef, state: ActivityState, start: Date, end: Date) -> [Segment] {
+    private mutating func extend(_ piece: Piece, state: ActivityState, end: Date, mouse: TimeInterval) -> [Segment] {
         var finished: [Segment] = []
-        var start = start
-        if let current = open {
-            if current.app == app, current.state == state, current.end == start {
-                start = current.start
-                open = Segment(id: current.id, app: app, state: state, start: start, end: end)
-            } else {
-                finished.append(current)
-                open = Segment(app: app, state: state, start: start, end: end)
-            }
-        } else {
-            open = Segment(app: app, state: state, start: start, end: end)
+        if let current = open, current.app != piece.app || current.state != state
+            || current.screenOn != piece.screenOn || current.end != piece.start {
+            finished.append(current)
+            open = nil
         }
-        while let current = open, current.duration >= Self.maxSegment {
-            let cut = current.start.addingTimeInterval(Self.maxSegment)
-            finished.append(Segment(id: current.id, app: app, state: state, start: current.start, end: cut))
-            open = cut < end ? Segment(app: app, state: state, start: cut, end: end) : nil
+        var start = piece.start
+        var mouse = mouse
+        while start < end {
+            let id = open?.id ?? UUID()
+            let segmentStart = open?.start ?? start
+            let cut = min(end, segmentStart.addingTimeInterval(Self.maxSegment))
+            let share = mouse * cut.timeIntervalSince(start) / end.timeIntervalSince(start)
+            let segment = Segment(id: id, app: piece.app, state: state, start: segmentStart, end: cut,
+                                  screenOn: piece.screenOn, mouseSeconds: (open?.mouseSeconds ?? 0) + share)
+            if segment.duration >= Self.maxSegment {
+                finished.append(segment)
+                open = nil
+            } else {
+                open = segment
+            }
+            mouse -= share
+            start = cut
         }
         return finished
     }

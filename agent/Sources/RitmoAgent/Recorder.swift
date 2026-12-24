@@ -4,10 +4,15 @@ import RitmoCore
 /// Feeds the tracker from macOS and writes finished segments to the queue. Main thread only.
 final class Recorder {
     static let sampleInterval: TimeInterval = 15
+    /// The pointer is checked every second only while someone is using the Mac.
+    static let mouseCheckUntilIdle: TimeInterval = 60
 
     private let store: SegmentStore
     private var tracker = Tracker()
     private var meter = BusyMeter()
+    private var mouse = MouseMeter()
+    private var mouseTimer: Timer?
+    private var isDisplayOn = System.isDisplayOn()
     private var current: (ref: AppRef, pid: pid_t)?
     private var pauses: Set<String> = []
     private var timer: Timer?
@@ -27,6 +32,8 @@ final class Recorder {
             self?.resume("sleep")
             self?.onWake()
         }
+        observe(workspace, NSWorkspace.screensDidSleepNotification) { [weak self] in self?.setDisplay(on: false) }
+        observe(workspace, NSWorkspace.screensDidWakeNotification) { [weak self] in self?.setDisplay(on: true) }
         observe(workspace, NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.pause("switched user") }
         observe(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { [weak self] in self?.resume("switched user") }
         let system = DistributedNotificationCenter.default()
@@ -45,6 +52,7 @@ final class Recorder {
         sample()
         save(tracker.stop())
         meter.reset()
+        checkMouse(false)
         current = nil
     }
 
@@ -67,6 +75,26 @@ final class Recorder {
         sample()
     }
 
+    private func setDisplay(on: Bool) {
+        sample() // the time until now belongs to the old state
+        isDisplayOn = on
+    }
+
+    private func checkMouse(_ enabled: Bool) {
+        guard enabled != (mouseTimer != nil) else { return }
+        mouseTimer?.invalidate()
+        mouseTimer = nil
+        mouse.pause()
+        guard enabled else { return }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            self?.mouse.check(uptime: ProcessInfo.processInfo.systemUptime,
+                              secondsSinceMovement: System.secondsSincePointerMoved())
+        }
+        timer.tolerance = 0.2
+        RunLoop.main.add(timer, forMode: .common)
+        mouseTimer = timer
+    }
+
     private func sample() {
         guard pauses.isEmpty else { return }
         let idle = System.idleSeconds()
@@ -79,7 +107,9 @@ final class Recorder {
         }
         let front = System.frontmostApp()
         let now = Date()
-        save(tracker.sample(now: now, app: front?.ref, idleSeconds: idle, busy: busy))
+        save(tracker.sample(now: now, app: front?.ref, idleSeconds: idle, busy: busy,
+                            screenOn: isDisplayOn, mouseSeconds: mouse.take()))
+        checkMouse(isDisplayOn && idle < Self.mouseCheckUntilIdle)
         current = front
         if logTicks { log("\(now.timeIntervalSince1970) idle=\(Int(idle)) busy=\(busy) app=\(front?.ref.id ?? "-")") }
     }

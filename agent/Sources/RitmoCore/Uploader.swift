@@ -106,10 +106,11 @@ public struct SupabaseTransport: Transport {
     public func send(_ segments: [Segment]) async throws -> IngestReply {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let rows = segments.map { s in
+        let rows = segments.map { s -> [String: Any] in
             ["id": s.id.uuidString, "app_id": String(s.app.id.prefix(200)), "app_name": String(s.app.name.prefix(200)),
              "state": s.state.rawValue, "started_at": formatter.string(from: s.start),
-             "ended_at": formatter.string(from: s.end)]
+             "ended_at": formatter.string(from: s.end), "screen_on": s.screenOn,
+             "mouse_seconds": (s.mouseSeconds * 10).rounded() / 10]
         }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"

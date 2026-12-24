@@ -5,7 +5,7 @@ import PackageDescription
 var targets: [Target] = [
     .systemLibrary(name: "CSQLite"),
     .target(name: "RitmoCore", dependencies: ["CSQLite"]),
-    .testTarget(name: "RitmoCoreTests", dependencies: ["RitmoCore"]),
+    .testTarget(name: "RitmoCoreTests", dependencies: ["RitmoCore", "CSQLite"]),
 ]
 #if os(macOS)
 targets.append(.executableTarget(name: "RitmoAgent", dependencies: ["RitmoCore"]))

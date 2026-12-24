@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Block, type Device, activeOf, isStale, mergeBlocks, sumRows } from './data'
+import { type Block, type Device, activeOf, isStale, mergeBlocks, sumExtras, sumRows, totalOf } from './data'
 import { ago, comparison, daysIn, duration, rangeOf, shift, today } from './dates'
 
 describe('dates', () => {
@@ -45,6 +45,11 @@ describe('data', () => {
   it('does not count processing or idle as active', () => {
     const t = sumRows([{ lightroom: 1, photoshop: 2, other: 3, processing: 50, idle: 70 }, { lightroom: 1, photoshop: 0, other: 0, processing: 0, idle: 0 }])
     expect(activeOf(t)).toBe(7)
+  })
+  it('keeps screen and mouse time out of the other totals', () => {
+    const row = { lightroom: 60, photoshop: 0, other: 0, processing: 30, idle: 10, screen: 70, mouse: 25 }
+    expect(totalOf(sumRows([row, row]))).toBe(200)
+    expect(sumExtras([row, row])).toEqual({ screen: 140, mouse: 50 })
   })
   it('flags Macs silent for two days, except revoked or never connected', () => {
     const now = Date.parse('2026-12-24T00:00:00Z')
