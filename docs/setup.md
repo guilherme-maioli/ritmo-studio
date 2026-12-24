@@ -37,11 +37,12 @@ To put it online later, run `npm run build` and upload `dashboard/dist` to any s
 
 ## 3. Build the agent (on a Mac)
 
-Copy the `agent` folder to the Mac, then:
+On the Mac you use for building:
 
 ```bash
 xcode-select --install                 # only if the tools are missing
-cd agent
+git clone https://github.com/guilherme-maioli/ritmo-studio.git
+cd ritmo-studio/agent
 cp server.env.example server.env       # same URL and publishable key
 swift test                             # needs full Xcode; the build itself may not
 bash scripts/build.sh
