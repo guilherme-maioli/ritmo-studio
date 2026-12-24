@@ -3,8 +3,8 @@
 A small, visible Mac agent that shows how studio time is divided between Lightroom, Photoshop and
 other apps, with a dashboard only the admin can open.
 
-It records the app name, active/idle/processing, start and end times, how long the display is
-on, and how long the mouse or pen moves. It never records window titles, websites, file names, typing,
+It records the app name, the website name in Chrome and Safari, active/idle/processing, start and end times, how long the display is
+on, and how long the mouse or pen moves. It never records full web addresses, page titles, file names, typing,
 screen contents, pointer positions or clicks.
 
 > **Status:** the database and dashboard are tested. The Mac app has not been compiled or run on a

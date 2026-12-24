@@ -84,6 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(menu, "Active today: \(minutes / 60)h \(minutes % 60)m")
         add(menu, "Last sync: " + (lastSync.map { DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .short) } ?? "not yet"))
         if let problem { add(menu, problem) }
+        if recorder.isWebsiteAccessDenied {
+            add(menu, "Website names off: see System Settings > Privacy & Security > Automation")
+        }
         menu.addItem(.separator())
         let about = NSMenuItem(title: "What is recorded…", action: #selector(showWhatIsRecorded), keyEquivalent: "")
         about.target = self
@@ -101,12 +104,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let alert = NSAlert()
         alert.messageText = "What Ritmo records"
         alert.informativeText = """
-            Recorded: the name of the app in front, whether you are active, idle or the editor is \
+            Recorded: the name of the app in front, the name of the website in front in Chrome and \
+            Safari (such as web.whatsapp.com), whether you are active, idle or the editor is \
             processing, the start and end times, how long the display is on, and how long the mouse or pen \
             is moving. The studio admin can see this.
 
-            Never recorded: window titles, websites, file names, what you type, what is on your \
+            Never recorded: full web addresses, page titles, searches, messages, other open tabs, file names, what you type, what is on your \
             screen, where the pointer goes, or what you click.
+
+            Chrome Incognito windows are recorded only as Google Chrome. Safari private windows cannot be \
+            told apart, so their website names are recorded.
 
             Nothing is recorded while the Mac is asleep, locked or logged out.
             """

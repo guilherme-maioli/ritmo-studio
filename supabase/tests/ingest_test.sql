@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 -- Undone by the rollback at the end.
 truncate public.segments, public.devices, public.employees, public.admins, public.app_categories;
-select plan(21);
+select plan(27);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
 insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000a1');
@@ -67,6 +67,27 @@ insert into public.app_categories values ('com.apple.Safari', 'photoshop');
 select is((select sum(photoshop)::int from public.daily_summary((now() - interval '4 days')::date, now()::date)), 360, 'category override applies');
 select is((select seconds::int from public.top_apps('00000000-0000-0000-0000-0000000000e1', (now() - interval '4 days')::date, now()::date) limit 1), 300, 'top app');
 select is((select count(*)::int from public.day_timeline('00000000-0000-0000-0000-0000000000e1', pg_temp.at('12:00')::date)), 5, 'timeline for one day');
+
+-- Websites. Ana has the Mac again.
+update public.devices set employee_id = '00000000-0000-0000-0000-0000000000e1';
+delete from public.segments;
+create function pg_temp.web(a interval, b interval, site text) returns jsonb language sql as
+  $$ select pg_temp.seg(0, 'com.google.Chrome', 'active', a, b) || jsonb_build_object('id', gen_random_uuid(), 'site', site) $$;
+select is(public.ingest('good', jsonb_build_array(
+    pg_temp.web('16:00', '16:05', 'web.whatsapp.com'), pg_temp.web('16:05', '16:07', 'whatsapp.com'),
+    pg_temp.web('16:07', '16:08', 'notwhatsapp.com'), pg_temp.web('16:08', '16:09', 'https://bank.example/account?id=1'),
+    pg_temp.web('16:09', '16:10', 'bank.example/account'), pg_temp.web('16:10', '16:11', null),
+    pg_temp.web('16:11', '16:12', repeat('a', 300)))) - 'upload_interval_minutes',
+  '{"accepted":7,"duplicates":0,"rejected":0}'::jsonb, 'a bad site never loses the time');
+select is((select array_agg(distinct site order by site) from public.segments where site is not null),
+  array['notwhatsapp.com', 'web.whatsapp.com', 'whatsapp.com'], 'only plain site names are stored');
+select results_eq($$select site, seconds::int from public.top_sites('00000000-0000-0000-0000-0000000000e1', (now() - interval '4 days')::date, now()::date) order by 2 desc$$,
+  $$values ('WhatsApp', 420), (null, 240), ('notwhatsapp.com', 60)$$, 'subdomains share a name; the rest is unidentified');
+insert into public.site_names values ('web.whatsapp.com', 'WhatsApp Web');
+select results_eq('select site, name from public.known_sites()',
+  $$values ('notwhatsapp.com', 'notwhatsapp.com'), ('web.whatsapp.com', 'WhatsApp Web'), ('whatsapp.com', 'WhatsApp')$$, 'the most specific name wins');
+select is((select site from public.day_timeline('00000000-0000-0000-0000-0000000000e1', pg_temp.at('16:00')::date) limit 1), 'WhatsApp Web', 'the timeline names the site');
+select is((select sum(other)::int from public.daily_summary((now() - interval '4 days')::date, now()::date)), 720, 'website time stays in other apps');
 
 select throws_ok($$update public.settings set time_zone = 'Mars/Base'$$, '22023', null, 'bad time zone refused');
 select throws_ok($$update public.settings set upload_interval_minutes = 1$$, '23514', null, 'interval limited');

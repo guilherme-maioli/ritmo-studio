@@ -53,23 +53,31 @@ bash scripts/build.sh
 Give the employee the notice first (`employee-notice.md`). Copy `agent/dist/Ritmo` to the Mac and, in
 the **employee's own account**, run `bash install.sh` in that folder and paste the token.
 
-To update, run the new `install.sh`. If the token was mistyped or you issued a new one, run
+The first time Chrome or Safari is in front, macOS asks whether Ritmo may control it: choose **Allow** (or
+**OK**). If it was refused, turn it on under **System Settings > Privacy & Security > Automation**.
+
+To update, first run `npx supabase db push` if `supabase/migrations` changed, then run the new `install.sh`.
+macOS asks for the browser permission again after each update. If the token was mistyped or you issued a new one, run
 `bash install.sh --new-token`; unsent activity is kept. To remove, run `uninstall.sh`, which also
 deletes unsent activity.
 
 ## 5. Pilot checklist (one Mac, one week)
 
-- [ ] Installing shows no permission request (a "background item added" message is normal)
+- [ ] Installing asks only for permission to control Chrome and Safari, when each is first used (a "background item added" message is normal)
 - [ ] After a restart the clock icon appears and the dashboard's "Last seen" updates
 - [ ] Lightroom, then Photoshop, then 6 minutes away: the timeline matches
 - [ ] Working only with a pen tablet counts as active
 - [ ] Mouse time grows with mouse, trackpad and pen, and barely moves while only typing
 - [ ] Display off (not locked) adds no screen time
+- [ ] Halora, WhatsApp Web and another site, in Chrome and in Safari: the timeline matches
+- [ ] Chrome Incognito shows only "Google Chrome"
+- [ ] With the permission refused, the browser is still recorded and the menu says website names are off
 - [ ] A long Lightroom export, hands off, shows as processing
 - [ ] Wi-Fi off for 20 minutes, restart while offline, reconnect: nothing missing or doubled
 - [ ] Changing the interval in the dashboard works after the next upload
 - [ ] Sleep and lock add no time
-- [ ] In Activity Monitor over a workday: under 50 MB memory and under 0.5% average CPU
+- [ ] In Activity Monitor over a workday: under 50 MB memory and under 0.5% average CPU,
+      also with a browser in front
 - [ ] Sampling stays regular. Turn on the log, wait an hour, and look for gaps over 25 seconds:
 
   ```bash
@@ -87,6 +95,7 @@ deletes unsent activity.
   pause of a minute or more, up to about 20 seconds of movement can be missed.
 - The free Supabase plan can pause a project after about a week without activity, such as a holiday.
   Resume it in Supabase. The Macs keep up to 30 days of unsent activity.
+- A change of tab is noticed within about 15 seconds, so very short visits can be missed.
 - Reading or video calls without touching the Mac for 5 minutes count as idle.
 - An export running behind another app counts as time in the app in front.
 

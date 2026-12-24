@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { type Category, type Device, type KnownApp, type Studio, db, must } from './data'
+import { type Category, type Device, type KnownApp, type KnownSite, type Studio, db, must, siteOf } from './data'
 import { ago } from './dates'
 import { t } from './i18n'
 import { ErrorNote, fill, useLoad } from './ui'
@@ -8,6 +8,14 @@ export function Manage({ studio, reload }: { studio: Studio; reload: () => Promi
   const [error, setError] = useState<string>()
   const [token, setToken] = useState<{ mac: string; value: string }>()
   const apps = useLoad(() => must<KnownApp[]>(db.rpc('known_apps')), [])
+
+  const sites = useLoad(async () => {
+    const [seen, named] = await Promise.all([
+      must<KnownSite[]>(db.rpc('known_sites')),
+      must<KnownSite[]>(db.from('site_names').select('site, name').order('name')),
+    ])
+    return { seen, named }
+  }, [])
 
   /** Runs a change, reports a failure, then refreshes the page's data. */
   const change = async (action: () => Promise<unknown>): Promise<boolean> => {
@@ -52,6 +60,22 @@ export function Manage({ studio, reload }: { studio: Studio; reload: () => Promi
   }
   const setCategory = async (app_id: string, category: Category) => {
     if (await change(() => must(db.from('app_categories').upsert({ app_id, category })))) await apps.reload()
+  }
+
+  const nameSite = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const form = e.currentTarget
+    const values = new FormData(form)
+    const site = siteOf(String(values.get('site')))
+    const name = String(values.get('name')).trim()
+    if (!site) return setError(t.badSite)
+    if (name && (await change(() => must(db.from('site_names').upsert({ site, name }))))) {
+      form.reset()
+      await sites.reload()
+    }
+  }
+  const forgetSite = async (site: string) => {
+    if (await change(() => must(db.from('site_names').delete().eq('site', site)))) await sites.reload()
   }
 
   return (
@@ -120,6 +144,25 @@ export function Manage({ studio, reload }: { studio: Studio; reload: () => Promi
             onChange={(e) => void setCategory(a.app_id, e.target.value as Category)}>
             <option value="lightroom">Lightroom</option><option value="photoshop">Photoshop</option><option value="other">{t.kinds.other}</option></select></td></tr>
         ))}</tbody></table>
+      </section>
+      <section className="card">
+        <h2>{t.siteNames}</h2>
+        <p className="hint">{t.siteNamesHelp}</p>
+        <ErrorNote message={sites.error} />
+        <table><tbody>{sites.data?.named.map((s) => (
+          <tr key={s.site}><td>{s.name}</td><td>{s.site}</td>
+            <td className="n"><button type="button" className="quiet" aria-label={t.removeName(s.name)} onClick={() => void forgetSite(s.site)}>{t.remove}</button></td></tr>
+        ))}</tbody></table>
+        <form className="inline" onSubmit={nameSite}>
+          <label>{t.siteAddress} <input name="site" required maxLength={2000} list="seen-sites" autoComplete="off" placeholder="example.com" /></label>
+          <label>{t.siteName} <input name="name" required maxLength={100} /></label>
+          <button>{t.save}</button>
+          <datalist id="seen-sites">{sites.data?.seen.map((s) => <option key={s.site} value={s.site} />)}</datalist>
+        </form>
+        <details>
+          <summary>{t.seenSites(sites.data?.seen.length ?? 0)}</summary>
+          <table><tbody>{sites.data?.seen.map((s) => <tr key={s.site}><td>{s.site}</td><td>{s.name === s.site ? '–' : s.name}</td></tr>)}</tbody></table>
+        </details>
       </section>
     </>
   )

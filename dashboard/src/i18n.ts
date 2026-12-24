@@ -94,6 +94,17 @@ type Texts = {
   appCategories: string
   appCategoriesHelp: string
   categoryOf: (app: string) => string
+  websites: string
+  websitesHelp: string
+  unknownSite: string
+  siteNames: string
+  siteNamesHelp: string
+  siteAddress: string
+  siteName: string
+  remove: string
+  badSite: string
+  removeName: (name: string) => string
+  seenSites: (n: number) => string
 }
 
 const en: Texts = {
@@ -185,6 +196,17 @@ const en: Texts = {
   appCategories: 'App categories',
   appCategoriesHelp: 'Apps used in the last 90 days. Changes also apply to past data.',
   categoryOf: (app) => `Category of ${app}`,
+  websites: 'Websites, by active time',
+  websitesHelp: 'Only the website in front in Chrome and Safari. This time is already included in Other apps.',
+  unknownSite: 'Site not identified',
+  siteNames: 'Website names',
+  siteNamesHelp: 'Give an address a friendly name. It also covers its subdomains, and past data.',
+  siteAddress: 'Address',
+  siteName: 'Name',
+  remove: 'Remove',
+  badSite: 'that is not a website address.',
+  removeName: (name) => `Remove the name ${name}`,
+  seenSites: (n) => `Websites seen in the last 90 days (${n})`,
 }
 
 const es: Texts = {
@@ -276,6 +298,17 @@ const es: Texts = {
   appCategories: 'Categorías de apps',
   appCategoriesHelp: 'Apps usadas en los últimos 90 días. Los cambios también se aplican a los datos anteriores.',
   categoryOf: (app) => `Categoría de ${app}`,
+  websites: 'Sitios web, por tiempo activo',
+  websitesHelp: 'Solo el sitio que está al frente en Chrome y Safari. Este tiempo ya está incluido en Otras apps.',
+  unknownSite: 'Sitio no identificado',
+  siteNames: 'Nombres de sitios web',
+  siteNamesHelp: 'Pon un nombre fácil a una dirección. También se aplica a sus subdominios y a los datos anteriores.',
+  siteAddress: 'Dirección',
+  siteName: 'Nombre',
+  remove: 'Quitar',
+  badSite: 'eso no es la dirección de un sitio web.',
+  removeName: (name) => `Quitar el nombre ${name}`,
+  seenSites: (n) => `Sitios vistos en los últimos 90 días (${n})`,
 }
 
 const pt: Texts = {
@@ -367,6 +400,17 @@ const pt: Texts = {
   appCategories: 'Categorias de apps',
   appCategoriesHelp: 'Apps usados nos últimos 90 dias. As mudanças também valem para os dados anteriores.',
   categoryOf: (app) => `Categoria de ${app}`,
+  websites: 'Sites, por tempo ativo',
+  websitesHelp: 'Só o site que está na frente no Chrome e no Safari. Esse tempo já está incluído em Outros apps.',
+  unknownSite: 'Site não identificado',
+  siteNames: 'Nomes dos sites',
+  siteNamesHelp: 'Dê um nome fácil a um endereço. Ele também vale para os subdomínios e para os dados anteriores.',
+  siteAddress: 'Endereço',
+  siteName: 'Nome',
+  remove: 'Remover',
+  badSite: 'isso não é o endereço de um site.',
+  removeName: (name) => `Remover o nome ${name}`,
+  seenSites: (n) => `Sites vistos nos últimos 90 dias (${n})`,
 }
 
 export const dictionaries: Record<Lang, Texts> = { en, es, 'pt-BR': pt }

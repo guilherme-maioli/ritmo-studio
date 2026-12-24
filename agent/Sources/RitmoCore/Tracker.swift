@@ -7,9 +7,12 @@ public enum ActivityState: String, Equatable {
 public struct AppRef: Equatable {
     public let id: String
     public let name: String
-    public init(id: String, name: String) {
+    /// The website in front, when the app is a browser Ritmo can read. A new site counts as a new app.
+    public let site: String?
+    public init(id: String, name: String, site: String? = nil) {
         self.id = id
         self.name = name
+        self.site = site
     }
 
     /// Lightroom and Photoshop: the only apps whose CPU use is checked while idle.

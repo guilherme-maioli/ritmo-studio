@@ -14,11 +14,14 @@ final class Recorder {
     private var mouseTimer: Timer?
     private var isDisplayOn = System.isDisplayOn()
     private var current: (ref: AppRef, pid: pid_t)?
+    private let browser = BrowserReader()
+    private var isSampling = false
     private var pauses: Set<String> = []
     private var timer: Timer?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     var onWake: () -> Void = {}
 
+    var isWebsiteAccessDenied: Bool { browser.isDenied }
     var isPaused: Bool { !pauses.isEmpty }
     private let logTicks = UserDefaults.standard.bool(forKey: "logTicks")
 
@@ -49,7 +52,7 @@ final class Recorder {
 
     /// Closes the open segment. Called before sleep, lock, logout and quit.
     func finish() {
-        sample()
+        sample(readingSite: false) // a slow browser must not delay sleep or logout
         save(tracker.stop())
         meter.reset()
         checkMouse(false)
@@ -95,8 +98,13 @@ final class Recorder {
         mouseTimer = timer
     }
 
-    private func sample() {
-        guard pauses.isEmpty else { return }
+    private func sample(readingSite: Bool = true) {
+        guard pauses.isEmpty, !isSampling else { return }
+        var front = System.frontmostApp()
+        if readingSite, let app = front, let site = readSite(of: app.ref) {
+            front = (AppRef(id: app.ref.id, name: app.ref.name, site: site), app.pid)
+        }
+        guard pauses.isEmpty else { return } // the Mac may have been locked while the browser answered
         let idle = System.idleSeconds()
         // Checking CPU only matters for an editor that has been left alone for a while.
         var busy = false
@@ -105,13 +113,19 @@ final class Recorder {
         } else {
             meter.reset()
         }
-        let front = System.frontmostApp()
         let now = Date()
         save(tracker.sample(now: now, app: front?.ref, idleSeconds: idle, busy: busy,
                             screenOn: isDisplayOn, mouseSeconds: mouse.take()))
         checkMouse(isDisplayOn && idle < Self.mouseCheckUntilIdle)
         current = front
         if logTicks { log("\(now.timeIntervalSince1970) idle=\(Int(idle)) busy=\(busy) app=\(front?.ref.id ?? "-")") }
+    }
+
+    /// Waiting for the browser can let other events in; they must not start a second sample.
+    private func readSite(of app: AppRef) -> String? {
+        isSampling = true
+        defer { isSampling = false }
+        return browser.site(of: app.id)
     }
 
     private func save(_ segments: [Segment]) {

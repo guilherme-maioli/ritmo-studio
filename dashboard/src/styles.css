@@ -71,7 +71,7 @@ details { margin-top: 14px; } summary { cursor: pointer; color: var(--ink-2); fo
 .track .empty { position: relative; background: var(--surface); padding-right: 8px; }
 .axis .track { height: 20px; } .tick { position: absolute; transform: translateX(-50%); font-size: 12px; color: var(--ink-2); }
 
-.scroll th { vertical-align: bottom; }
+.scroll th { vertical-align: bottom; white-space: normal; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .tile span { display: block; color: var(--ink-2); font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; } .tile strong { font-size: 30px; }
 .columns { display: flex; height: 230px; padding: 8px 0 26px; }

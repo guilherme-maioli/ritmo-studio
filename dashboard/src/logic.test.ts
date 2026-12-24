@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { type Block, type Device, activeOf, isStale, mergeBlocks, sumExtras, sumRows, totalOf } from './data'
+import { type Block, type Device, activeOf, isStale, mergeBlocks, siteOf, sumExtras, sumRows, totalOf } from './data'
 import { ago, comparison, daysIn, duration, rangeLabel, rangeOf, shift, today } from './dates'
 import { detect, dictionaries, setLang } from './i18n'
 
@@ -37,11 +37,23 @@ describe('dates', () => {
 
 describe('data', () => {
   const block = (from: string, to: string, app_name = 'A', state: Block['state'] = 'active'): Block =>
-    ({ app_name, category: 'other', state, started_at: `2026-12-24T${from}Z`, ended_at: `2026-12-24T${to}Z` })
+    ({ app_name, site: null, category: 'other', state, started_at: `2026-12-24T${from}Z`, ended_at: `2026-12-24T${to}Z` })
   it('joins touching blocks only', () => {
     const merged = mergeBlocks([block('10:00:00', '10:05:00'), block('10:05:00', '10:08:00'),
       block('10:08:00', '10:09:00', 'B'), block('11:00:00', '11:01:00', 'B'), block('11:01:00', '11:02:00', 'B', 'idle')])
     expect(merged.map((b) => b.ended_at.slice(11, 16))).toEqual(['10:08', '10:09', '11:01', '11:02'])
+  })
+  it('keeps different websites apart', () => {
+    const a = { ...block('10:00:00', '10:05:00', 'Chrome'), site: 'WhatsApp' }
+    const b = { ...block('10:05:00', '10:06:00', 'Chrome'), site: 'Halora' }
+    expect(mergeBlocks([a, b])).toHaveLength(2)
+    expect(mergeBlocks([a, { ...b, site: 'WhatsApp' }])).toHaveLength(1)
+  })
+  it('reduces a pasted address to its site', () => {
+    expect(siteOf(' https://www.Halora.example:443/photos?id=1 ')).toBe('halora.example')
+    expect(siteOf('web.whatsapp.com')).toBe('web.whatsapp.com')
+    expect(siteOf('not a site')).toBeNull()
+    expect(siteOf('')).toBeNull()
   })
   it('does not count processing or idle as active', () => {
     const t = sumRows([{ lightroom: 1, photoshop: 2, other: 3, processing: 50, idle: 70 }, { lightroom: 1, photoshop: 0, other: 0, processing: 0, idle: 0 }])

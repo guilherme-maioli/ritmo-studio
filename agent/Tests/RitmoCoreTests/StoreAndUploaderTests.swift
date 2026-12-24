@@ -5,7 +5,8 @@ import XCTest
 private func makeSegments(_ n: Int, start: Double = 1_800_000_000) -> [Segment] {
     (0..<n).map {
         let t = Date(timeIntervalSince1970: start + Double($0) * 10)
-        return Segment(app: AppRef(id: "com.adobe.LightroomClassicCC7", name: "Adobe Lightroom Classic"),
+        return Segment(app: AppRef(id: "com.adobe.LightroomClassicCC7", name: "Adobe Lightroom Classic",
+                                   site: $0 % 2 == 0 ? "a-fairly-long-name.example.com" : nil),
                        state: .active, start: t, end: t.addingTimeInterval(10),
                        screenOn: $0 % 2 == 0, mouseSeconds: 2.5)
     }
@@ -58,6 +59,24 @@ final class StoreAndUploaderTests: XCTestCase {
         try store.append(makeSegments(1), now: now)
         XCTAssertEqual(try store.oldest(limit: 5).map(\.mouseSeconds), [0, 2.5])
         XCTAssertEqual(try store.oldest(limit: 5).map(\.screenOn), [true, true])
+    }
+
+    func testQueueFromVersion1_1IsUpgraded() throws {
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &db), SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db, """
+            CREATE TABLE segments (seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, app_id TEXT NOT NULL,
+              app_name TEXT NOT NULL, state TEXT NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
+              screen_on REAL NOT NULL DEFAULT 1, mouse REAL NOT NULL DEFAULT 0);
+            INSERT INTO segments VALUES (1, '\(UUID().uuidString)', 'a', 'A', 'active', 1800000000, 1800000010, 0, 4);
+            """, nil, nil, nil), SQLITE_OK)
+        sqlite3_close(db)
+        let store = try SQLiteStore(path: path)
+        try store.append(makeSegments(1), now: now)
+        let segments = try store.oldest(limit: 5)
+        XCTAssertEqual(segments.map(\.app.site), [nil, "a-fairly-long-name.example.com"])
+        XCTAssertEqual(segments.map(\.mouseSeconds), [4, 2.5])
+        XCTAssertEqual(segments.map(\.screenOn), [false, true])
     }
 
     func testDamagedFileIsSetAside() throws {

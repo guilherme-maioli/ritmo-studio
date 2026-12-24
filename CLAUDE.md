@@ -36,7 +36,8 @@ Update this list as steps are completed.
 
 - [x] Database and dashboard built and tested against a local Supabase
 - [x] Tracking, queue and upload code (`RitmoCore`) tested on Linux
-- [ ] Online Supabase confirmed: three migrations applied, sign-up off, admin login created
+- [x] Version 1.2 written: dashboard in English, Spanish and Portuguese (Brazil); website names
+- [ ] Online Supabase confirmed: four migrations applied, sign-up off, admin login created
 - [ ] Dashboard running on the admin Mac
 - [ ] **First build of the Mac app.** `agent/Sources/RitmoAgent` has only been syntax-checked, never
       compiled or run, so expect possible compile errors
@@ -48,11 +49,11 @@ Update this list as steps are completed.
 
 ### A. Supabase (once, in the browser)
 
-1. In the project's **SQL Editor**, check the database. Expect three rows, ending in 01, 02 and 03:
+1. In the project's **SQL Editor**, check the database. Expect four rows, ending in 01, 02, 03 and 04:
    ```sql
    select version from supabase_migrations.schema_migrations order by version;
    ```
-   If they are missing, run this in the repository folder (needs Node.js):
+   If any are missing, run this in the repository folder (needs Node.js):
    ```bash
    npx supabase login
    npx supabase link --project-ref YOUR-PROJECT-REF
@@ -109,7 +110,8 @@ Finish the first Mac and its test week before starting the second.
    cd ~/Downloads/Ritmo
    bash install.sh          # paste the token; nothing appears while pasting
    ```
-5. Check for the clock icon in the menu bar and, in the dashboard, that the Mac was seen just now.
+5. The first time Chrome or Safari is in front, macOS asks whether Ritmo may control it: **Allow**.
+6. Check for the clock icon in the menu bar and, in the dashboard, that the Mac was seen just now.
 
 ### Later
 
@@ -130,6 +132,7 @@ log show --last 10m --predicate 'process == "Ritmo"' | grep 'Ritmo:'
 |---|---|
 | Not set up | Token or server settings missing: run `install.sh` again |
 | Offline | Activity is saved on the Mac and is sent later; no action needed |
+| Website names off | Turn Ritmo on for the browser in System Settings > Privacy & Security > Automation |
 | Not authorized | Token wrong or revoked, or the publishable key is wrong |
 
 Files: `~/Applications/Ritmo.app`, `~/Library/LaunchAgents/studio.ritmo.agent.plist` and
@@ -139,9 +142,11 @@ Files: `~/Applications/Ritmo.app`, `~/Library/LaunchAgents/studio.ritmo.agent.pl
 
 - **Visible, never hidden.** Menu-bar icon, and employees are told first. If what is recorded changes,
   update `docs/employee-notice.md` and the "What is recorded" window in `main.swift` in the same commit.
-- **Recorded:** app name, active/idle/processing, start and end times, display on or off, and seconds of
-  mouse or pen movement. **Never:** window titles, websites, file names, keystrokes, screenshots, pointer
+- **Recorded:** app name, website name in Chrome and Safari, active/idle/processing, start and end times, display on or off, and seconds of
+  mouse or pen movement. **Never:** full web addresses, page titles, searches, other tabs, file names, keystrokes, screenshots, pointer
   positions or clicks.
+- Websites: the address is cut to the site name on the Mac (`Site.swift`), and `ingest` drops anything else.
+  Chrome Incognito is skipped. Safari private windows cannot be detected, and the notice says so.
 - **Active** is the main number. Mouse time is extra detail, not a measure of work.
 - Idle starts after 5 minutes without input, counted back to the last input. Shorter pauses are active.
 - Processing means Lightroom or Photoshop in front, no input, and at least half a CPU core in use.
@@ -156,6 +161,7 @@ Files: `~/Applications/Ritmo.app`, `~/Library/LaunchAgents/studio.ritmo.agent.pl
 
 ## Working on the code
 
+- Dashboard text lives in `dashboard/src/i18n.ts`; every text needs all three languages.
 - Put logic in `RitmoCore` (testable, no macOS imports); keep `RitmoAgent` a thin layer over macOS.
 - Never edit a migration that has been pushed; add a new file in `supabase/migrations`.
 - New Postgres functions must revoke public access and grant it explicitly. `security_test.sql` checks

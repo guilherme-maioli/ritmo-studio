@@ -33,7 +33,10 @@ done
 rm -rf "$app"
 cp -R Ritmo.app "$app"
 xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+# macOS ties the browser permission to the exact build, so an old answer would block a new version.
+tccutil reset AppleEvents "$label" >/dev/null 2>&1 || true
 sed "s|__APP__|$app|" "$label.plist" > "$plist"
 launchctl enable "gui/$(id -u)/$label"
 launchctl bootstrap "gui/$(id -u)" "$plist"
 echo "Installed. Look for the clock icon in the menu bar; it starts at every login."
+echo "When macOS asks whether Ritmo may control Google Chrome or Safari, click Allow (or OK)."

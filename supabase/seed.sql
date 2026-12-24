@@ -22,18 +22,20 @@ insert into public.devices (id, employee_id, name, token_hash, agent_version, la
 
 -- Weekdays, 09:00-13:00 and 14:00-18:00 UTC, in 5-minute segments, for the past 45 days.
 select setseed(0.42);
-insert into public.segments (id, device_id, employee_id, app_id, app_name, state, started_at, ended_at, mouse_seconds, screen_on)
+insert into public.segments (id, device_id, employee_id, app_id, app_name, state, started_at, ended_at, mouse_seconds, screen_on, site)
 select gen_random_uuid(), d.id, d.employee_id, a.app_id, a.app_name,
   case when r.idle < 0.12 then 'idle' when r.idle < 0.17 and a.app_id like 'com.adobe.%' then 'processing' else 'active' end,
   g.t, g.t + interval '5 minutes',
-  case when r.idle < 0.17 then 0 else 60 + 180 * r.pick end, r.idle >= 0.03
+  case when r.idle < 0.17 then 0 else 60 + 180 * r.pick end, r.idle >= 0.03,
+  case when a.app_id = 'com.google.Chrome' then
+    (array['web.whatsapp.com', 'app.halora.example', 'instagram.com', null])[1 + floor(r.pick * 1000)::int % 4] end
 from public.devices d
 cross join generate_series(date_trunc('day', now()) - interval '45 days', now() - interval '10 minutes', interval '5 minutes') g(t)
 cross join lateral (select random() as pick, random() as idle, d.id, g.t) r
 cross join lateral (select * from (values
     ('com.adobe.LightroomClassicCC7', 'Adobe Lightroom Classic', 0.00, 0.55),
     ('com.adobe.Photoshop', 'Adobe Photoshop 2026', 0.55, 0.80),
-    ('com.apple.Safari', 'Safari', 0.80, 0.90),
+    ('com.google.Chrome', 'Google Chrome', 0.80, 0.90),
     ('com.apple.finder', 'Finder', 0.90, 0.95),
     ('net.whatsapp.WhatsApp', 'WhatsApp', 0.95, 1.01)) v(app_id, app_name, lo, hi)
   where r.pick >= lo and r.pick < hi) a

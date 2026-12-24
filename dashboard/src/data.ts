@@ -19,7 +19,9 @@ export type Extras = { screen: number; mouse: number }
 export type DayRow = Totals & Extras & { employee_id: string; day: string }
 export type AppRow = { app_id: string; app_name: string; category: Category; seconds: number }
 export type KnownApp = { app_id: string; app_name: string; category: Category }
-export type Block = { app_name: string; category: Category; state: 'active' | 'idle' | 'processing'; started_at: string; ended_at: string }
+export type SiteRow = { site: string | null; seconds: number }
+export type KnownSite = { site: string; name: string }
+export type Block = { app_name: string; site: string | null; category: Category; state: 'active' | 'idle' | 'processing'; started_at: string; ended_at: string }
 
 export const KINDS: Kind[] = ['lightroom', 'photoshop', 'other', 'processing', 'idle']
 
@@ -41,11 +43,18 @@ export function mergeBlocks(blocks: Block[]): Block[] {
   const merged: Block[] = []
   for (const b of blocks) {
     const last = merged.at(-1)
-    if (last && last.app_name === b.app_name && last.state === b.state &&
+    if (last && last.app_name === b.app_name && last.site === b.site && last.state === b.state &&
         Math.abs(Date.parse(b.started_at) - Date.parse(last.ended_at)) < 2000) last.ended_at = b.ended_at
     else merged.push({ ...b })
   }
   return merged
+}
+
+/** The site name in an address the admin typed or pasted, or null. Same rules as Site.swift. */
+export function siteOf(address: string): string | null {
+  const host = address.trim().toLowerCase().replace(/^https?:\/\//, '').split(/[/?#\\]/)[0]!.split('@').at(-1)!
+    .split(':')[0]!.replace(/\.$/, '').replace(/^www\./, '')
+  return /^[a-z0-9_]([a-z0-9._-]{0,251}[a-z0-9_])?$/.test(host) ? host : null
 }
 
 const STALE_AFTER_MS = 2 * 24 * 3600 * 1000
@@ -75,6 +84,9 @@ export const dailySummary = (from: string, to: string) =>
 
 export const topApps = (employee: string, from: string, to: string) =>
   must<AppRow[]>(db.rpc('top_apps', { p_employee_id: employee, p_from: from, p_to: to }))
+
+export const topSites = (employee: string, from: string, to: string) =>
+  must<SiteRow[]>(db.rpc('top_sites', { p_employee_id: employee, p_from: from, p_to: to }))
 
 export async function dayTimeline(employee: string, day: string): Promise<Block[]> {
   const size = 1000 // the API returns at most this many rows at a time

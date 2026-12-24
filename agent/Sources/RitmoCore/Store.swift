@@ -52,11 +52,13 @@ public final class SQLiteStore: SegmentStore {
             CREATE TABLE IF NOT EXISTS segments (
               seq INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, app_id TEXT NOT NULL,
               app_name TEXT NOT NULL, state TEXT NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
-              screen_on REAL NOT NULL DEFAULT 1, mouse REAL NOT NULL DEFAULT 0)
+              screen_on REAL NOT NULL DEFAULT 1, mouse REAL NOT NULL DEFAULT 0,
+              site TEXT NOT NULL DEFAULT '')
             """)
-        // Queues made by version 1.0 lack these two; on newer ones this fails harmlessly.
+        // Older queues lack these; where the column exists this fails harmlessly.
         try? run("ALTER TABLE segments ADD COLUMN screen_on REAL NOT NULL DEFAULT 1")
         try? run("ALTER TABLE segments ADD COLUMN mouse REAL NOT NULL DEFAULT 0")
+        try? run("ALTER TABLE segments ADD COLUMN site TEXT NOT NULL DEFAULT ''")
         try run("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     }
 
@@ -70,10 +72,10 @@ public final class SQLiteStore: SegmentStore {
         try locked {
             try transaction {
                 for s in segments {
-                    try run("INSERT OR IGNORE INTO segments (id, app_id, app_name, state, start, end, screen_on, mouse) VALUES (?,?,?,?,?,?,?,?)",
+                    try run("INSERT OR IGNORE INTO segments (id, app_id, app_name, state, start, end, screen_on, mouse, site) VALUES (?,?,?,?,?,?,?,?,?)",
                             [s.id.uuidString, s.app.id, s.app.name, s.state.rawValue,
                              s.start.timeIntervalSince1970, s.end.timeIntervalSince1970,
-                             s.screenOn ? 1.0 : 0.0, s.mouseSeconds])
+                             s.screenOn ? 1.0 : 0.0, s.mouseSeconds, s.app.site ?? ""])
                 }
                 try run("DELETE FROM segments WHERE end < ?", [now.addingTimeInterval(-Self.maxAge).timeIntervalSince1970])
                 try run("DELETE FROM segments WHERE seq <= (SELECT max(seq) FROM segments) - ?", [Double(maxRows)])
@@ -84,10 +86,11 @@ public final class SQLiteStore: SegmentStore {
     public func oldest(limit: Int) throws -> [Segment] {
         try locked {
             var result: [Segment] = []
-            try run("SELECT id, app_id, app_name, state, start, end, screen_on, mouse FROM segments ORDER BY seq LIMIT ?", [Double(limit)]) { row in
+            try run("SELECT id, app_id, app_name, state, start, end, screen_on, mouse, site FROM segments ORDER BY seq LIMIT ?", [Double(limit)]) { row in
                 guard let id = UUID(uuidString: text(row, 0)), let state = ActivityState(rawValue: text(row, 3)) else { return }
+                let site = text(row, 8)
                 result.append(Segment(
-                    id: id, app: AppRef(id: text(row, 1), name: text(row, 2)), state: state,
+                    id: id, app: AppRef(id: text(row, 1), name: text(row, 2), site: site.isEmpty ? nil : site), state: state,
                     start: Date(timeIntervalSince1970: sqlite3_column_double(row, 4)),
                     end: Date(timeIntervalSince1970: sqlite3_column_double(row, 5)),
                     screenOn: sqlite3_column_double(row, 6) != 0, mouseSeconds: sqlite3_column_double(row, 7)))

@@ -2,7 +2,8 @@ import AppKit
 import Darwin
 import RitmoCore
 
-/// Everything read from macOS. None of these calls should need a privacy permission.
+/// Everything read from macOS. None of these calls should need a privacy permission;
+/// reading the website does, and lives in Browser.swift.
 enum System {
     static func frontmostApp() -> (ref: AppRef, pid: pid_t)? {
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }

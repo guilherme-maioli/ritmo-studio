@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { type Block, type Studio, KINDS, activeOf, dailySummary, dayTimeline, kindOf, sumExtras, sumRows, topApps, totalOf } from './data'
+import { type Block, type Studio, KINDS, activeOf, dailySummary, dayTimeline, kindOf, sumExtras, sumRows, topApps, topSites, totalOf } from './data'
 import { type Period, daysIn, duration, label, rangeOf } from './dates'
 import { t } from './i18n'
 import { ErrorNote, Legend, TotalsTip, fill, hourLabel, hourTicks, useLoad, useTip } from './ui'
@@ -9,8 +9,8 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
   const range = rangeOf(period, day)
   const [picked, setPicked] = useState<string | null>(null)
   const { data, error, loading } = useLoad(async () => {
-    const [rows, apps] = await Promise.all([dailySummary(range.from, range.to), topApps(id, range.from, range.to)])
-    return { rows: rows.filter((r) => r.employee_id === id), apps }
+    const [rows, apps, sites] = await Promise.all([dailySummary(range.from, range.to), topApps(id, range.from, range.to), topSites(id, range.from, range.to)])
+    return { rows: rows.filter((r) => r.employee_id === id), apps, sites }
   }, [id, range.from, range.to])
   const tip = useTip()
 
@@ -26,6 +26,7 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
   const inRange = (d: string | null): d is string => d !== null && d >= range.from && d <= range.to
   const latest = data.rows.map((r) => r.day).sort().at(-1)
   const shown = inRange(picked) ? picked : latest ?? (inRange(today) ? today : range.from)
+  const maxSite = Math.max(...data.sites.map((s) => s.seconds), 1)
   const maxApp = Math.max(...data.apps.map((a) => a.seconds), 1)
 
   return (
@@ -92,6 +93,20 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
           ))}
         </div>
       </section>
+      <section className="card">
+        <h2>{t.websites}</h2>
+        <p className="hint">{t.websitesHelp}</p>
+        {data.sites.length === 0 && <p className="empty">{t.noDataPeriod}</p>}
+        <div className="bars apps">
+          {data.sites.map((s) => (
+            <div className="bar-row" key={s.site ?? ''}>
+              <span>{s.site ?? t.unknownSite}</span>
+              <div className="track"><div className="stack" style={{ width: `${(s.seconds / maxSite) * 82}%` }}><i className="fill other" style={{ flexGrow: 1 }} /></div>
+                <span className="value">{duration(s.seconds)}</span></div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }
@@ -108,6 +123,7 @@ function Timeline({ id, day, timeZone, pickable }: { id: string; day: string; ti
   const hours = Array.from({ length: blocks.length ? (end - start) / hour + 1 : 0 }, (_, i) => start + i * hour)
   const every = Math.ceil(hours.length / 12)
   const name = (b: Block) => t.kinds[kindOf(b)]
+  const app = (b: Block) => (b.site ? `${b.app_name} · ${b.site}` : b.app_name)
   const text = (b: Block) => `${time(Date.parse(b.started_at))}–${time(Date.parse(b.ended_at))}`
 
   return (
@@ -124,7 +140,7 @@ function Timeline({ id, day, timeZone, pickable }: { id: string; day: string; ti
               const from = Date.parse(b.started_at)
               const to = Date.parse(b.ended_at)
               return <i key={b.started_at + b.app_name} className={`fill ${kindOf(b)}`} style={{ left: `${at(from)}%`, width: `${at(to) - at(from)}%` }}
-                {...tip.show(<><p>{text(b)}</p><div><b>{duration((to - from) / 1000)}</b> {b.app_name}{b.state !== 'active' && `, ${t.kinds[b.state].toLowerCase()}`}</div></>)} />
+                {...tip.show(<><p>{text(b)}</p><div><b>{duration((to - from) / 1000)}</b> {app(b)}{b.state !== 'active' && `, ${t.kinds[b.state].toLowerCase()}`}</div></>)} />
             })}
           </div>
           <div className="hours">{hours.map((h, i) => i % every === 0 && <span key={h} style={{ left: `${at(h)}%` }}>{time(h)}</span>)}</div>
@@ -132,7 +148,7 @@ function Timeline({ id, day, timeZone, pickable }: { id: string; day: string; ti
           <details>
             <summary>{t.showTable}</summary>
             <table><thead><tr><th>{t.time}</th><th>{t.app}</th><th>{t.type}</th><th className="n">{t.duration}</th></tr></thead>
-              <tbody>{blocks.map((b) => <tr key={b.started_at + b.app_name}><td>{text(b)}</td><td>{b.app_name}</td><td>{name(b)}</td>
+              <tbody>{blocks.map((b) => <tr key={b.started_at + b.app_name}><td>{text(b)}</td><td>{app(b)}</td><td>{name(b)}</td>
                 <td className="n">{duration((Date.parse(b.ended_at) - Date.parse(b.started_at)) / 1000)}</td></tr>)}</tbody></table>
           </details>
         </>
