@@ -1,0 +1,95 @@
+# Setup
+
+## 1. Supabase (once)
+
+1. Create a free project at supabase.com. Choose the region closest to the studio.
+2. On the computer with this folder:
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref YOUR-PROJECT-REF
+   npx supabase db push
+   ```
+
+   `db push` creates the tables and rules. It does not load the sample data.
+3. In Supabase, under **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**.
+4. Under **Authentication > Users**, choose **Add user** and create your login with a long password.
+5. In the **SQL Editor**, make that login the admin. The result must say one row:
+
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email = 'YOUR-EMAIL' returning user_id;
+   ```
+
+## 2. Dashboard (your computer)
+
+```bash
+cd dashboard
+cp .env.example .env.local     # fill in the project URL and the sb_publishable_ key
+npm install
+npm start                      # opens http://127.0.0.1:4400
+```
+
+Only this computer can open that address. Under **Manage**, set the studio time zone first, then add
+each employee and Mac. Each Mac's token is shown once.
+
+To put it online later, run `npm run build` and upload `dashboard/dist` to any static host.
+
+## 3. Build the agent (on a Mac)
+
+Copy the `agent` folder to the Mac, then:
+
+```bash
+xcode-select --install                 # only if the tools are missing
+cd agent
+cp server.env.example server.env       # same URL and publishable key
+swift test                             # needs full Xcode; the build itself may not
+bash scripts/build.sh
+```
+
+## 4. Install (each employee's Mac)
+
+Give the employee the notice first (`employee-notice.md`). Copy `agent/dist/Ritmo` to the Mac and, in
+the **employee's own account**, run `bash install.sh` in that folder and paste the token.
+
+To update, run the new `install.sh`. To remove, run `uninstall.sh`.
+
+## 5. Pilot checklist (one Mac, one week)
+
+- [ ] Installing shows no permission request (a "background item added" message is normal)
+- [ ] After a restart the clock icon appears and the dashboard's "Last seen" updates
+- [ ] Lightroom, then Photoshop, then 6 minutes away: the timeline matches
+- [ ] Working only with a pen tablet counts as active
+- [ ] A long Lightroom export, hands off, shows as processing
+- [ ] Wi-Fi off for 20 minutes, restart while offline, reconnect: nothing missing or doubled
+- [ ] Changing the interval in the dashboard works after the next upload
+- [ ] Sleep and lock add no time
+- [ ] In Activity Monitor over a workday: under 50 MB memory and under 0.5% average CPU
+- [ ] Sampling stays regular. Turn on the log, wait an hour, and look for gaps over 25 seconds:
+
+  ```bash
+  defaults write studio.ritmo.agent logTicks -bool true
+  launchctl kickstart -k gui/$(id -u)/studio.ritmo.agent
+  # an hour later
+  awk 'p && $1-p>25 {print "gap", $1-p} {p=$1}' ~/Library/Application\ Support/Ritmo/ticks.log
+  defaults delete studio.ritmo.agent logTicks
+  launchctl kickstart -k gui/$(id -u)/studio.ritmo.agent
+  ```
+
+## Good to know
+
+- The free Supabase plan can pause a project after about a week without activity, such as a holiday.
+  Resume it in Supabase. The Macs keep up to 30 days of unsent activity.
+- Reading or video calls without touching the Mac for 5 minutes count as idle.
+- An export running behind another app counts as time in the app in front.
+
+## Development
+
+```bash
+npx supabase start             # local database with sample data; needs Docker
+npx supabase test db
+cd dashboard && npm run dev    # .env.development.local points at the local database
+cd dashboard && npm test
+docker build -t ritmo-swift-test -f agent/Dockerfile.test agent
+docker run --rm -v "$PWD/agent":/src -w /src ritmo-swift-test swift test --scratch-path /tmp/build
+```

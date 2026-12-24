@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { type Block, type Device, activeOf, isStale, mergeBlocks, sumRows } from './data'
+import { ago, comparison, daysIn, duration, rangeOf, shift, today } from './dates'
+
+describe('dates', () => {
+  it('uses the studio day, not the computer day', () => {
+    const now = new Date('2026-12-24T02:00:00Z')
+    expect(today('America/Sao_Paulo', now)).toBe('2026-12-23')
+    expect(today('Asia/Tokyo', now)).toBe('2026-12-24')
+  })
+  it('starts weeks on Monday, also for a Sunday', () => {
+    expect(rangeOf('week', '2026-12-27')).toEqual({ from: '2026-12-21', to: '2026-12-27' })
+    expect(rangeOf('week', '2026-12-21').from).toBe('2026-12-21')
+  })
+  it('handles month lengths and year ends', () => {
+    expect(rangeOf('month', '2028-02-10').to).toBe('2028-02-29')
+    expect(shift('month', '2026-12-31', 1)).toBe('2027-01-01')
+    expect(shift('month', '2026-03-31', -1)).toBe('2026-02-28')
+    expect(daysIn(rangeOf('month', '2026-12-05'))).toHaveLength(31)
+  })
+  it('compares finished days only', () => {
+    expect(comparison('week', '2026-12-24', '2026-12-24')).toEqual({
+      now: { from: '2026-12-21', to: '2026-12-23' }, before: { from: '2026-12-14', to: '2026-12-16' } })
+    expect(comparison('week', '2026-12-21', '2026-12-21')).toBeNull()
+    expect(comparison('day', '2026-12-24', '2026-12-24')).toBeNull()
+    expect(comparison('week', '2026-12-16', '2026-12-24')?.before).toEqual({ from: '2026-12-07', to: '2026-12-13' })
+    expect(comparison('month', '2026-03-31', '2026-03-31')?.before).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+  })
+  it('formats durations', () => {
+    expect(duration(0)).toBe('0m')
+    expect(duration(3599)).toBe('1h 00m')
+    expect(duration(3900)).toBe('1h 05m')
+    expect(ago('2026-12-20T00:00:00Z', Date.parse('2026-12-24T00:00:00Z'))).toBe('4 days ago')
+  })
+})
+
+describe('data', () => {
+  const block = (from: string, to: string, app_name = 'A', state: Block['state'] = 'active'): Block =>
+    ({ app_name, category: 'other', state, started_at: `2026-12-24T${from}Z`, ended_at: `2026-12-24T${to}Z` })
+  it('joins touching blocks only', () => {
+    const merged = mergeBlocks([block('10:00:00', '10:05:00'), block('10:05:00', '10:08:00'),
+      block('10:08:00', '10:09:00', 'B'), block('11:00:00', '11:01:00', 'B'), block('11:01:00', '11:02:00', 'B', 'idle')])
+    expect(merged.map((b) => b.ended_at.slice(11, 16))).toEqual(['10:08', '10:09', '11:01', '11:02'])
+  })
+  it('does not count processing or idle as active', () => {
+    const t = sumRows([{ lightroom: 1, photoshop: 2, other: 3, processing: 50, idle: 70 }, { lightroom: 1, photoshop: 0, other: 0, processing: 0, idle: 0 }])
+    expect(activeOf(t)).toBe(7)
+  })
+  it('flags Macs silent for two days, except revoked or never connected', () => {
+    const now = Date.parse('2026-12-24T00:00:00Z')
+    const d: Device = { id: '', employee_id: '', name: '', agent_version: null, last_seen_at: '2026-12-21T00:00:00Z', revoked_at: null }
+    expect(isStale(d, now)).toBe(true)
+    expect(isStale({ ...d, revoked_at: '2026-12-22T00:00:00Z' }, now)).toBe(false)
+    expect(isStale({ ...d, last_seen_at: null }, now)).toBe(false)
+    expect(isStale({ ...d, last_seen_at: '2026-12-23T00:00:00Z' }, now)).toBe(false)
+  })
+})
