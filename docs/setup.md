@@ -52,7 +52,9 @@ bash scripts/build.sh
 Give the employee the notice first (`employee-notice.md`). Copy `agent/dist/Ritmo` to the Mac and, in
 the **employee's own account**, run `bash install.sh` in that folder and paste the token.
 
-To update, run the new `install.sh`. To remove, run `uninstall.sh`.
+To update, run the new `install.sh`. If the token was mistyped or you issued a new one, run
+`bash install.sh --new-token`; unsent activity is kept. To remove, run `uninstall.sh`, which also
+deletes unsent activity.
 
 ## 5. Pilot checklist (one Mac, one week)
 
@@ -88,7 +90,9 @@ To update, run the new `install.sh`. To remove, run `uninstall.sh`.
 ```bash
 npx supabase start             # local database with sample data; needs Docker
 npx supabase test db
-cd dashboard && npm run dev    # .env.development.local points at the local database
+# For `npm run dev`, create dashboard/.env.development.local with the two .env.example values set to
+# http://127.0.0.1:54321 and the publishable key printed by `npx supabase status`.
+cd dashboard && npm run dev
 cd dashboard && npm test
 docker build -t ritmo-swift-test -f agent/Dockerfile.test agent
 docker run --rm -v "$PWD/agent":/src -w /src ritmo-swift-test swift test --scratch-path /tmp/build

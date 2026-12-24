@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run on the employee's Mac, in that person's account: bash install.sh
 # Run it again to update; the token and any unsent activity are kept.
+# To enter a different token, also keeping unsent activity: bash install.sh --new-token
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,7 +19,7 @@ plist="$HOME/Library/LaunchAgents/$label.plist"
 mkdir -p "$support" "$HOME/Applications" "$HOME/Library/LaunchAgents"
 chmod 700 "$support"
 
-if [ ! -s "$support/token" ]; then
+if [ ! -s "$support/token" ] || [ "${1:-}" = --new-token ]; then
   read -r -s -p "Paste this Mac's token from the dashboard: " token; echo
   [[ "$token" =~ ^[0-9a-f]{64}$ ]] || { echo "That is not a valid token (64 letters and digits)."; exit 1; }
   (umask 077; printf '%s' "$token" > "$support/token")
