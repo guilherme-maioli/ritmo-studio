@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { type Block, type Device, activeOf, isStale, mergeBlocks, siteOf, sumExtras, sumRows, totalOf } from './data'
-import { ago, comparison, daysIn, duration, rangeLabel, rangeOf, shift, today } from './dates'
+import { type Block, type Device, type Latest, activeOf, currentStatus, isStale, mergeBlocks, siteOf, statusOf, sumExtras, sumRows, totalOf } from './data'
+import { ago, comparison, daysIn, duration, oldestDay, rangeLabel, rangeOf, shift, today } from './dates'
 import { detect, dictionaries, setLang } from './i18n'
 
 describe('dates', () => {
@@ -14,18 +14,24 @@ describe('dates', () => {
     expect(rangeOf('week', '2026-12-21').from).toBe('2026-12-21')
   })
   it('handles month lengths and year ends', () => {
-    expect(rangeOf('month', '2028-02-10').to).toBe('2028-02-29')
-    expect(shift('month', '2026-12-31', 1)).toBe('2027-01-01')
-    expect(shift('month', '2026-03-31', -1)).toBe('2026-02-28')
-    expect(daysIn(rangeOf('month', '2026-12-05'))).toHaveLength(31)
+    expect(shift('day', '2028-02-28', 1)).toBe('2028-02-29')
+    expect(shift('week', '2026-12-31', 1)).toBe('2027-01-04')
+    expect(daysIn(rangeOf('week', '2026-12-31'))).toHaveLength(7)
+  })
+  it('keeps 15 days, counting today', () => {
+    expect(daysIn({ from: oldestDay('2026-12-24'), to: '2026-12-24' })).toHaveLength(15)
   })
   it('compares finished days only', () => {
     expect(comparison('week', '2026-12-24', '2026-12-24')).toEqual({
       now: { from: '2026-12-21', to: '2026-12-23' }, before: { from: '2026-12-14', to: '2026-12-16' } })
     expect(comparison('week', '2026-12-21', '2026-12-21')).toBeNull()
     expect(comparison('day', '2026-12-24', '2026-12-24')).toBeNull()
-    expect(comparison('week', '2026-12-16', '2026-12-24')?.before).toEqual({ from: '2026-12-07', to: '2026-12-13' })
-    expect(comparison('month', '2026-03-31', '2026-03-31')?.before).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(comparison('day', '2026-12-16', '2026-12-24')?.before).toEqual({ from: '2026-12-15', to: '2026-12-15' })
+  })
+  it('never compares with days that are already deleted', () => {
+    expect(comparison('week', '2026-12-16', '2026-12-24')).toBeNull()
+    expect(comparison('day', '2026-12-10', '2026-12-24')).toBeNull()
+    expect(comparison('week', '2026-12-27', '2026-12-27')?.before.from).toBe('2026-12-14')
   })
   it('formats durations', () => {
     expect(duration(0)).toBe('0m')
@@ -74,6 +80,31 @@ describe('data', () => {
   })
 })
 
+describe('status', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z')
+  const ago = (minutes: number) => new Date(now - minutes * 60000).toISOString()
+  const mac = (seen: number | null, ended: number | null, state: Latest['state'] = 'active'): Latest => ({
+    device_id: '', employee_id: '', app_name: 'A', state: ended === null ? null : state,
+    last_seen_at: seen === null ? null : ago(seen), ended_at: ended === null ? null : ago(ended), last_active_at: null })
+  it('keeps a working person active until the next upload', () => {
+    expect(statusOf(mac(0, 10), 10, now)).toBe('active')
+    expect(statusOf(mac(10, 20), 10, now)).toBe('active')
+    expect(statusOf(mac(60, 70), 60, now)).toBe('active')
+    expect(statusOf(mac(1, 2, 'idle'), 10, now)).toBe('idle')
+  })
+  it('tells an unused Mac from one that stopped reporting', () => {
+    expect(statusOf(mac(0, 12), 10, now)).toBe('away')
+    expect(statusOf(mac(0, null), 10, now)).toBe('away')
+    expect(statusOf(mac(21, 21), 10, now)).toBe('silent')
+    expect(statusOf(mac(null, null), 10, now)).toBe('silent')
+  })
+  it('shows the Mac in use when a person has several', () => {
+    expect(currentStatus([mac(1, 90), mac(5, 6), mac(200, 200)], 10, now)?.status).toBe('active')
+    expect(currentStatus([mac(300, 300), mac(200, 200)], 10, now)?.last_seen_at).toBe(ago(200))
+    expect(currentStatus([], 10, now)).toBeUndefined()
+  })
+})
+
 describe('languages', () => {
   afterEach(() => setLang('en'))
   it('follows the browser, with English as the fallback', () => {
@@ -84,10 +115,10 @@ describe('languages', () => {
   })
   it('formats dates and times in the chosen language', () => {
     setLang('pt-BR')
-    expect(rangeLabel('month', '2026-12-24')).toBe('dezembro de 2026')
+    expect(rangeLabel('day', '2026-12-24')).toContain('dez')
     expect(duration(3900)).toBe('1h 05min')
     setLang('es')
-    expect(rangeLabel('month', '2026-12-24')).toBe('diciembre de 2026')
+    expect(rangeLabel('day', '2026-12-24')).toContain('dic')
     expect(ago('2026-12-23T23:00:00Z', Date.parse('2026-12-24T00:00:00Z'))).toBe('hace 1 h')
   })
   it('keeps every {placeholder} in every language', () => {

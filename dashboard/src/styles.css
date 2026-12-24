@@ -95,3 +95,9 @@ details { margin-top: 14px; } summary { cursor: pointer; color: var(--ink-2); fo
 .token > code { display: block; overflow-wrap: anywhere; padding: 10px; background: var(--page); border-radius: 6px; user-select: all; }
 .login { display: grid; place-items: center; min-height: 90vh; }
 .login form { width: 320px; display: grid; gap: 14px; } .login label { display: grid; gap: 4px; font-size: 14px; }
+
+.status { white-space: nowrap; }
+.status::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--taupe); }
+.status.active { font-weight: 700; } .status.active::before { background: #5c7f5a; border-color: #5c7f5a; }
+.status.processing::before { background: var(--processing); border-color: var(--processing); }
+.status.silent::before { border-style: dashed; }

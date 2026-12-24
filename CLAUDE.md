@@ -37,7 +37,7 @@ Update this list as steps are completed.
 - [x] Database and dashboard built and tested against a local Supabase
 - [x] Tracking, queue and upload code (`RitmoCore`) tested on Linux
 - [x] Version 1.2 written: dashboard in English, Spanish and Portuguese (Brazil); website names
-- [ ] Online Supabase confirmed: four migrations applied, sign-up off, admin login created
+- [ ] Online Supabase confirmed: five migrations applied, sign-up off, admin login created
 - [ ] Dashboard running on the admin Mac
 - [ ] **First build of the Mac app.** `agent/Sources/RitmoAgent` has only been syntax-checked, never
       compiled or run, so expect possible compile errors
@@ -49,7 +49,7 @@ Update this list as steps are completed.
 
 ### A. Supabase (once, in the browser)
 
-1. In the project's **SQL Editor**, check the database. Expect four rows, ending in 01, 02, 03 and 04:
+1. In the project's **SQL Editor**, check the database. Expect five rows, ending in 01 to 05:
    ```sql
    select version from supabase_migrations.schema_migrations order by version;
    ```
@@ -156,7 +156,10 @@ Files: `~/Applications/Ritmo.app`, `~/Library/LaunchAgents/studio.ritmo.agent.pl
 - Segment ids are created on the Mac, so a repeated upload never counts twice.
 - The Mac can only call `ingest()` with its own token. Only users in `admins` can read data. Tokens are
   stored as hashes. Unknown tokens get 403, not 401: a 401 crashes Swift's networking library on Linux.
-- Data older than 12 months is deleted daily.
+- Activity is kept for 15 days (today and the 14 before it, in the studio time zone); older data is deleted every
+  night. `RETENTION_DAYS` in `dates.ts` must match `private.purge_old_segments()`. There is no month view.
+- "Right now" in the overview shows what each Mac last uploaded, so it lags by the upload interval plus 5 to 10
+  minutes. It says **Active**, never "working": work away from the Mac does not show. `statusOf` has the rules.
 - Targets to check in the pilot: under 50 MB of memory and under 0.5% average CPU.
 
 ## Working on the code

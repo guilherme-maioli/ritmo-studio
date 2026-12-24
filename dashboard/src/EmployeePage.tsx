@@ -49,7 +49,7 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
             <div className="yaxis">{ticks.map((h) => <span key={h} style={{ bottom: `${(h * 3600 / max) * 100}%` }}>{hourLabel(h)}</span>)}</div>
             <div className="plot">
               {ticks.map((h) => <span key={h} className="hgrid" style={{ bottom: `${(h * 3600 / max) * 100}%` }} />)}
-              {days.map((d, i) => {
+              {days.map((d) => {
                 const row = byDay.get(d)
                 const name = label(d, { weekday: 'short', day: 'numeric', month: 'short' })
                 return (
@@ -59,7 +59,7 @@ export function EmployeePage({ studio, id, period, day, today }: { studio: Studi
                     <span className="vstack" style={{ height: row ? `${(totalOf(row) / max) * 100}%` : 0 }}>
                       {row && KINDS.filter((k) => row[k] > 0).map((k) => <i key={k} className={`fill ${k}`} style={{ flexGrow: row[k] }} />)}
                     </span>
-                    <span className="day">{period === 'week' ? label(d, { weekday: 'short', day: 'numeric' }) : i % 5 === 0 ? label(d, { day: 'numeric' }) : ''}</span>
+                    <span className="day">{label(d, { weekday: 'short', day: 'numeric' })}</span>
                   </button>
                 )
               })}

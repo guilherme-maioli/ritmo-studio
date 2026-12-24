@@ -1,4 +1,4 @@
-import type { Kind } from './data'
+import type { Kind, Status } from './data'
 import type { Period } from './dates'
 
 export const LANGUAGES = { en: 'English', es: 'Español', 'pt-BR': 'Português (Brasil)' }
@@ -44,7 +44,13 @@ type Texts = {
   screenTime: string
   active: string
   mouseMoving: string
-  lastSeen: string
+  rightNow: string
+  rightNowHelp: (minutes: number) => string
+  statuses: Record<Status, string>
+  latestActivity: string
+  lastUpdate: string
+  asOf: (app: string, time: string) => string
+  lastActive: (ago: string) => string
   notConnected: string
   noMac: string
   explanation: string
@@ -123,10 +129,10 @@ const en: Texts = {
   overview: 'Overview',
   manage: 'Manage',
   period: 'Period',
-  periods: { day: 'Day', week: 'Week', month: 'Month' },
-  previous: { day: 'Previous day', week: 'Previous week', month: 'Previous month' },
-  next: { day: 'Next day', week: 'Next week', month: 'Next month' },
-  versusPrevious: { day: 'vs previous day', week: 'vs previous week', month: 'vs previous month' },
+  periods: { day: 'Day', week: 'Week' },
+  previous: { day: 'Previous day', week: 'Previous week' },
+  next: { day: 'Next day', week: 'Next week' },
+  versusPrevious: { day: 'vs previous day', week: 'vs previous week' },
   goToDate: 'Go to date',
   today: 'Today',
   kinds: { lightroom: 'Lightroom', photoshop: 'Photoshop', other: 'Other apps', processing: 'Processing', idle: 'Idle' },
@@ -146,7 +152,13 @@ const en: Texts = {
   screenTime: 'Screen time',
   active: 'Active',
   mouseMoving: 'Mouse moving',
-  lastSeen: 'Last seen',
+  rightNow: 'Right now',
+  rightNowHelp: (minutes) => `Macs send data every ${minutes} minutes, so this can be about ${minutes + 5} minutes behind, or a little more. Active means someone is using the Mac: calls, meetings and other work away from it do not show.`,
+  statuses: { active: 'Active', processing: 'Processing', idle: 'Idle', away: 'No recent activity', silent: 'No contact with the Mac' },
+  latestActivity: 'Latest activity',
+  lastUpdate: 'Last update',
+  asOf: (app, time) => `${app}, as of ${time}`,
+  lastActive: (ago) => `Last active ${ago}`,
   notConnected: 'Not connected yet',
   noMac: 'No Mac',
   explanation: 'Active is time in Lightroom, Photoshop and other apps. Processing is an editor working without input, such as an export. Neither processing nor idle counts as active. Screen time is all time with the Mac unlocked and the display on. Mouse moving is extra detail, not a measure of work: keyboard shortcuts and looking at photos do not move the mouse. The comparison uses finished days only, so today is left out.',
@@ -194,7 +206,7 @@ const en: Texts = {
   save: 'Save',
   intervalHelp: 'Each Mac picks up a new interval the next time it sends data.',
   appCategories: 'App categories',
-  appCategoriesHelp: 'Apps used in the last 90 days. Changes also apply to past data.',
+  appCategoriesHelp: 'Apps used in the last 15 days. Changes also apply to past data.',
   categoryOf: (app) => `Category of ${app}`,
   websites: 'Websites, by active time',
   websitesHelp: 'Only the website in front in Chrome and Safari. This time is already included in Other apps.',
@@ -206,7 +218,7 @@ const en: Texts = {
   remove: 'Remove',
   badSite: 'that is not a website address.',
   removeName: (name) => `Remove the name ${name}`,
-  seenSites: (n) => `Websites seen in the last 90 days (${n})`,
+  seenSites: (n) => `Websites seen in the last 15 days (${n})`,
 }
 
 const es: Texts = {
@@ -225,10 +237,10 @@ const es: Texts = {
   overview: 'Resumen',
   manage: 'Administrar',
   period: 'Período',
-  periods: { day: 'Día', week: 'Semana', month: 'Mes' },
-  previous: { day: 'Día anterior', week: 'Semana anterior', month: 'Mes anterior' },
-  next: { day: 'Día siguiente', week: 'Semana siguiente', month: 'Mes siguiente' },
-  versusPrevious: { day: 'vs. día anterior', week: 'vs. semana anterior', month: 'vs. mes anterior' },
+  periods: { day: 'Día', week: 'Semana' },
+  previous: { day: 'Día anterior', week: 'Semana anterior' },
+  next: { day: 'Día siguiente', week: 'Semana siguiente' },
+  versusPrevious: { day: 'vs. día anterior', week: 'vs. semana anterior' },
   goToDate: 'Ir a la fecha',
   today: 'Hoy',
   kinds: { lightroom: 'Lightroom', photoshop: 'Photoshop', other: 'Otras apps', processing: 'Procesando', idle: 'Inactivo' },
@@ -248,7 +260,13 @@ const es: Texts = {
   screenTime: 'Tiempo de pantalla',
   active: 'Activo',
   mouseMoving: 'Ratón en movimiento',
-  lastSeen: 'Última conexión',
+  rightNow: 'Ahora mismo',
+  rightNowHelp: (minutes) => `Los Macs envían datos cada ${minutes} minutos, así que esto puede llevar unos ${minutes + 5} minutos de retraso, o algo más. Activo significa que alguien está usando el Mac: las llamadas, las reuniones y otro trabajo lejos de él no aparecen.`,
+  statuses: { active: 'Activo', processing: 'Procesando', idle: 'Inactivo', away: 'Sin actividad reciente', silent: 'Sin contacto con el Mac' },
+  latestActivity: 'Última actividad',
+  lastUpdate: 'Última actualización',
+  asOf: (app, time) => `${app}, a las ${time}`,
+  lastActive: (ago) => `Última vez activo: ${ago}`,
   notConnected: 'Aún sin conectar',
   noMac: 'Sin Mac',
   explanation: 'Activo es el tiempo en Lightroom, Photoshop y otras apps. Procesando es un editor que trabaja sin intervención, por ejemplo al exportar. Ni procesando ni inactivo cuentan como activo. El tiempo de pantalla es todo el tiempo con el Mac desbloqueado y la pantalla encendida. El ratón en movimiento es un detalle adicional, no una medida del trabajo: los atajos de teclado y mirar fotos no mueven el ratón. La comparación usa solo días terminados, por lo que hoy no se incluye.',
@@ -296,7 +314,7 @@ const es: Texts = {
   save: 'Guardar',
   intervalHelp: 'Cada Mac aplica el nuevo intervalo la próxima vez que envía datos.',
   appCategories: 'Categorías de apps',
-  appCategoriesHelp: 'Apps usadas en los últimos 90 días. Los cambios también se aplican a los datos anteriores.',
+  appCategoriesHelp: 'Apps usadas en los últimos 15 días. Los cambios también se aplican a los datos anteriores.',
   categoryOf: (app) => `Categoría de ${app}`,
   websites: 'Sitios web, por tiempo activo',
   websitesHelp: 'Solo el sitio que está al frente en Chrome y Safari. Este tiempo ya está incluido en Otras apps.',
@@ -308,7 +326,7 @@ const es: Texts = {
   remove: 'Quitar',
   badSite: 'eso no es la dirección de un sitio web.',
   removeName: (name) => `Quitar el nombre ${name}`,
-  seenSites: (n) => `Sitios vistos en los últimos 90 días (${n})`,
+  seenSites: (n) => `Sitios vistos en los últimos 15 días (${n})`,
 }
 
 const pt: Texts = {
@@ -327,10 +345,10 @@ const pt: Texts = {
   overview: 'Visão geral',
   manage: 'Gerenciar',
   period: 'Período',
-  periods: { day: 'Dia', week: 'Semana', month: 'Mês' },
-  previous: { day: 'Dia anterior', week: 'Semana anterior', month: 'Mês anterior' },
-  next: { day: 'Próximo dia', week: 'Próxima semana', month: 'Próximo mês' },
-  versusPrevious: { day: 'vs. dia anterior', week: 'vs. semana anterior', month: 'vs. mês anterior' },
+  periods: { day: 'Dia', week: 'Semana' },
+  previous: { day: 'Dia anterior', week: 'Semana anterior' },
+  next: { day: 'Próximo dia', week: 'Próxima semana' },
+  versusPrevious: { day: 'vs. dia anterior', week: 'vs. semana anterior' },
   goToDate: 'Ir para a data',
   today: 'Hoje',
   kinds: { lightroom: 'Lightroom', photoshop: 'Photoshop', other: 'Outros apps', processing: 'Processando', idle: 'Inativo' },
@@ -350,7 +368,13 @@ const pt: Texts = {
   screenTime: 'Tempo de tela',
   active: 'Ativo',
   mouseMoving: 'Mouse em movimento',
-  lastSeen: 'Última conexão',
+  rightNow: 'Agora',
+  rightNowHelp: (minutes) => `Os Macs enviam dados a cada ${minutes} minutos, então isto pode estar cerca de ${minutes + 5} minutos atrasado, ou um pouco mais. Ativo significa que alguém está usando o Mac: ligações, reuniões e outros trabalhos longe dele não aparecem.`,
+  statuses: { active: 'Ativo', processing: 'Processando', idle: 'Inativo', away: 'Sem atividade recente', silent: 'Sem contato com o Mac' },
+  latestActivity: 'Última atividade',
+  lastUpdate: 'Última atualização',
+  asOf: (app, time) => `${app}, às ${time}`,
+  lastActive: (ago) => `Ativo pela última vez ${ago}`,
   notConnected: 'Ainda não conectado',
   noMac: 'Sem Mac',
   explanation: 'Ativo é o tempo no Lightroom, no Photoshop e em outros apps. Processando é um editor trabalhando sem intervenção, como em uma exportação. Nem processando nem inativo contam como ativo. Tempo de tela é todo o tempo com o Mac desbloqueado e a tela ligada. Mouse em movimento é um detalhe extra, não uma medida de trabalho: atalhos de teclado e olhar fotos não movem o mouse. A comparação usa só dias concluídos, por isso hoje fica de fora.',
@@ -398,7 +422,7 @@ const pt: Texts = {
   save: 'Salvar',
   intervalHelp: 'Cada Mac aplica o novo intervalo na próxima vez que enviar dados.',
   appCategories: 'Categorias de apps',
-  appCategoriesHelp: 'Apps usados nos últimos 90 dias. As mudanças também valem para os dados anteriores.',
+  appCategoriesHelp: 'Apps usados nos últimos 15 dias. As mudanças também valem para os dados anteriores.',
   categoryOf: (app) => `Categoria de ${app}`,
   websites: 'Sites, por tempo ativo',
   websitesHelp: 'Só o site que está na frente no Chrome e no Safari. Esse tempo já está incluído em Outros apps.',
@@ -410,7 +434,7 @@ const pt: Texts = {
   remove: 'Remover',
   badSite: 'isso não é o endereço de um site.',
   removeName: (name) => `Remover o nome ${name}`,
-  seenSites: (n) => `Sites vistos nos últimos 90 dias (${n})`,
+  seenSites: (n) => `Sites vistos nos últimos 15 dias (${n})`,
 }
 
 export const dictionaries: Record<Lang, Texts> = { en, es, 'pt-BR': pt }

@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 -- Undone by the rollback at the end.
 truncate public.segments, public.devices, public.employees, public.admins, public.app_categories;
-select plan(29);
+select plan(32);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local'),
@@ -34,6 +34,7 @@ select lives_ok($$select public.ingest('good', '[]')$$, 'good token accepted');
 
 select throws_ok('select * from public.site_names', '42501', null, 'anon cannot read site names');
 select throws_ok('select * from public.known_sites()', '42501', null, 'anon cannot list sites');
+select throws_ok('select * from public.latest_activity()', '42501', null, 'anon cannot see the latest activity');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
@@ -42,6 +43,7 @@ select is((select count(*)::int from public.segments), 0, 'non-admin sees no seg
 select is((select count(*)::int from public.admins), 0, 'non-admin sees no admins');
 select is((select count(*)::int from public.site_names), 0, 'non-admin sees no site names');
 select throws_ok('select * from public.known_sites()', '42501', 'Admins only', 'non-admin cannot list sites');
+select throws_ok('select * from public.latest_activity()', '42501', 'Admins only', 'non-admin cannot see the latest activity');
 select throws_ok($$select * from public.top_sites('00000000-0000-0000-0000-0000000000e1','2026-01-01','2026-01-02')$$, '42501', 'Admins only', 'non-admin cannot run top_sites');
 select throws_ok($$insert into public.employees (name) values ('x')$$, '42501', null, 'non-admin cannot add employees');
 select throws_ok($$insert into public.admins values ('00000000-0000-0000-0000-0000000000b2')$$, '42501', null, 'nobody can self-promote');
@@ -50,6 +52,7 @@ select throws_ok($$select public.create_device('00000000-0000-0000-0000-00000000
 
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select is((select count(*)::int from public.employees), 1, 'admin sees employees');
+select is((select count(*)::int from public.latest_activity()), 1, 'admin sees the latest activity');
 select throws_ok('select token_hash from public.devices', '42501', null, 'token hashes stay hidden even from the admin');
 select is(length(public.create_device('00000000-0000-0000-0000-0000000000e1', 'New')), 64, 'admin gets a token');
 select lives_ok($$insert into public.site_names values ('halora.example', 'Halora')$$, 'admin can name a site');

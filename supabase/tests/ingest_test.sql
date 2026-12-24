@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 -- Undone by the rollback at the end.
 truncate public.segments, public.devices, public.employees, public.admins, public.app_categories;
-select plan(27);
+select plan(32);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'admin@test.local');
 insert into public.admins (user_id) values ('00000000-0000-0000-0000-0000000000a1');
@@ -92,10 +92,26 @@ select is((select sum(other)::int from public.daily_summary((now() - interval '4
 select throws_ok($$update public.settings set time_zone = 'Mars/Base'$$, '22023', null, 'bad time zone refused');
 select throws_ok($$update public.settings set upload_interval_minutes = 1$$, '23514', null, 'interval limited');
 
+-- Latest activity of each Mac.
+select results_eq('select app_name, state, ended_at, last_active_at from public.latest_activity()',
+  $$values ('com.google.Chrome', 'active', pg_temp.at('16:12'), pg_temp.at('16:12'))$$, 'latest activity of the Mac');
+select public.ingest('good', jsonb_build_array(pg_temp.seg(1, 'com.adobe.Photoshop', 'idle', '16:12', '16:17')));
+select results_eq('select app_name, state, ended_at, last_active_at from public.latest_activity()',
+  $$values ('com.adobe.Photoshop', 'idle', pg_temp.at('16:17'), pg_temp.at('16:12'))$$, 'idle keeps the last active time');
+update public.devices set employee_id = '00000000-0000-0000-0000-0000000000e2';
+select results_eq('select app_name, last_active_at from public.latest_activity()',
+  $$values (null::text, null::timestamptz)$$, 'a reassigned Mac does not show the previous person');
+update public.devices set revoked_at = now();
+select is((select count(*)::int from public.latest_activity()), 0, 'revoked Macs are left out');
+
+-- Today and the 14 days before it are kept, in the studio time zone.
 insert into public.segments (id, device_id, employee_id, app_id, app_name, state, started_at, ended_at)
-  select gen_random_uuid(), id, employee_id, 'old', 'old', 'active', now() - interval '13 months', now() - interval '13 months' + interval '1 minute' from public.devices;
+  select gen_random_uuid(), d.id, d.employee_id, v.app, v.app, 'active', v.t, v.t + interval '1 minute'
+  from public.devices d, (select ((now() at time zone 'America/Sao_Paulo')::date - 14)::timestamp at time zone 'America/Sao_Paulo') b(t),
+    lateral (values ('old', b.t - interval '1 minute'), ('older', now() - interval '13 months'), ('kept', b.t)) v(app, t);
 select private.purge_old_segments();
-select is((select count(*)::int from public.segments where app_id = 'old'), 0, 'old data purged');
+select is((select count(*)::int from public.segments where app_id in ('old', 'older')), 0, 'data older than 15 days purged');
+select is((select count(*)::int from public.segments where app_id = 'kept'), 1, 'the oldest of the 15 days is kept whole');
 
 select * from finish();
 rollback;

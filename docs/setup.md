@@ -64,7 +64,7 @@ deletes unsent activity.
 ## 5. Pilot checklist (one Mac, one week)
 
 - [ ] Installing asks only for permission to control Chrome and Safari, when each is first used (a "background item added" message is normal)
-- [ ] After a restart the clock icon appears and the dashboard's "Last seen" updates
+- [ ] After a restart the clock icon appears and the dashboard's "Last update" changes
 - [ ] Lightroom, then Photoshop, then 6 minutes away: the timeline matches
 - [ ] Working only with a pen tablet counts as active
 - [ ] Mouse time grows with mouse, trackpad and pen, and barely moves while only typing

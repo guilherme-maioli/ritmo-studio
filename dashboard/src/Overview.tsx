@@ -1,4 +1,4 @@
-import { type Studio, KINDS, activeOf, dailySummary, isStale, sumExtras, sumRows, totalOf } from './data'
+import { type Studio, KINDS, activeOf, currentStatus, dailySummary, isStale, latestActivity, sumExtras, sumRows, totalOf } from './data'
 import { type Period, ago, comparison, duration, rangeOf } from './dates'
 import { t } from './i18n'
 import { ErrorNote, Legend, TotalsTip, fill, hourLabel, hourTicks, useLoad, useTip } from './ui'
@@ -21,8 +21,7 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
       const finished = compared ? rows.filter((r) => r.day <= compared.now.to) : []
       const change = finished.length && old.length ? activeOf(sumRows(finished)) - activeOf(sumRows(old)) : null
       const macs = studio.devices.filter((d) => d.employee_id === e.id && !d.revoked_at)
-      const seen = macs.map((d) => d.last_seen_at).filter((s) => s !== null).sort().at(-1)
-      return { ...e, hasData: rows.length > 0, totals: sumRows(rows), extras: sumExtras(rows), change, macs, seen }
+      return { ...e, hasData: rows.length > 0, totals: sumRows(rows), extras: sumExtras(rows), change, macs }
     })
     .filter((p) => p.active || p.hasData)
   const ticks = hourTicks(Math.max(...people.map((p) => totalOf(p.totals)), 0))
@@ -38,6 +37,7 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
       {silent.map(({ p, d }) => (
         <p key={d.id} className="note warning">⚠ {t.silentMac(p.name, d.name, ago(d.last_seen_at!))}</p>
       ))}
+      <RightNow studio={studio} />
       <section className="card">
         <h2>{t.timeByEmployee}</h2>
         <Legend />
@@ -69,7 +69,7 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
           <thead><tr>
             <th>{t.employee}</th><th className="n">{t.screenTime}</th><th className="n">{t.active}</th><th className="n">{t.mouseMoving}</th>
             <th className="n">{t.versusPrevious[period]}</th>
-            {KINDS.map((k) => <th key={k} className="n">{t.kinds[k]}</th>)}<th className="gap">{t.lastSeen}</th>
+            {KINDS.map((k) => <th key={k} className="n">{t.kinds[k]}</th>)}
           </tr></thead>
           <tbody>
             {people.map((p) => (
@@ -80,7 +80,6 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
                   <td className="n">{p.hasData ? duration(p.extras.mouse) : '–'}</td>
                   <td className="n">{p.change === null ? '–' : `${p.change < 0 ? '−' : '+'}${duration(Math.abs(p.change))}`}</td>
                   {KINDS.map((k) => <td key={k} className="n">{p.hasData ? duration(p.totals[k]) : '–'}</td>)}
-                  <td className="gap">{p.seen ? ago(p.seen) : p.macs.length ? t.notConnected : t.noMac}</td>
                 </tr>
             ))}
           </tbody>
@@ -88,5 +87,38 @@ export function Overview({ studio, period, day, today }: { studio: Studio; perio
       </section>
       <p className="note">{t.explanation}</p>
     </div>
+  )
+}
+
+/** Always about now, whatever period is chosen. Loaded apart, so it can refresh every minute. */
+function RightNow({ studio }: { studio: Studio }) {
+  const { data, error } = useLoad(latestActivity, [], 1)
+  const { time_zone: timeZone, upload_interval_minutes: interval } = studio.settings
+  const time = (iso: string) => new Intl.DateTimeFormat(t.dateLocale, { timeZone, hour: '2-digit', minute: '2-digit' }).format(Date.parse(iso))
+  return (
+    <section className="card scroll">
+      <h2>{t.rightNow}</h2>
+      <p className="hint">{t.rightNowHelp(interval)}</p>
+      <ErrorNote message={error} />
+      {data && (
+        <table>
+          <thead><tr><th>{t.employee}</th><th>{t.status}</th><th>{t.latestActivity}</th><th>{t.lastUpdate}</th></tr></thead>
+          <tbody>
+            {studio.employees.filter((e) => e.active).map((e) => {
+              const now = currentStatus(data.filter((l) => l.employee_id === e.id), interval)
+              const current = now && now.status !== 'away' && now.status !== 'silent'
+              return (
+                <tr key={e.id}>
+                  <td><a href={`#/employee/${e.id}`}>{e.name}</a></td>
+                  <td>{now?.last_seen_at ? <span className={`status ${now.status}`}>{t.statuses[now.status]}</span> : now ? t.notConnected : t.noMac}</td>
+                  <td>{current ? t.asOf(now.app_name!, time(now.ended_at!)) : now?.last_active_at ? t.lastActive(ago(now.last_active_at)) : '–'}</td>
+                  <td>{now?.last_seen_at ? ago(now.last_seen_at) : '–'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
   )
 }

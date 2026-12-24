@@ -5,7 +5,7 @@ import { EmployeePage } from './EmployeePage'
 import { Manage } from './Manage'
 import { Overview } from './Overview'
 import { db, isConfigured, loadStudio } from './data'
-import { type Period, rangeLabel, rangeOf, shift, today as todayIn } from './dates'
+import { type Period, oldestDay, rangeLabel, rangeOf, shift, today as todayIn } from './dates'
 import { LANGUAGES, type Lang, lang, setLang, subscribe, t } from './i18n'
 import './styles.css'
 import { ErrorNote, fill, useLoad } from './ui'
@@ -79,6 +79,7 @@ function Dashboard() {
   if (!studio.isAdmin) return <main><p className="note error">{t.notAdmin}</p>{signOut}</main>
 
   const today = todayIn(studio.settings.time_zone)
+  const oldest = oldestDay(today)
   const day = picked ?? today
   const isManage = route === '#/manage'
   const employee = route.match(/^#\/employee\/([0-9a-f-]+)$/)?.[1]
@@ -94,14 +95,14 @@ function Dashboard() {
       {!isManage && (
         <div className="filters">
           <div className="segmented" role="group" aria-label={t.period}>
-            {(['day', 'week', 'month'] as const).map((p) => (
+            {(['day', 'week'] as const).map((p) => (
               <button key={p} type="button" aria-pressed={p === period} onClick={() => setPeriod(p)}>{t.periods[p]}</button>
             ))}
           </div>
-          <button type="button" className="quiet" aria-label={t.previous[period]} onClick={() => setPicked(shift(period, day, -1))}>‹</button>
+          <button type="button" className="quiet" aria-label={t.previous[period]} disabled={rangeOf(period, day).from <= oldest} onClick={() => setPicked(shift(period, day, -1))}>‹</button>
           <b>{rangeLabel(period, day)}</b>
           <button type="button" className="quiet" aria-label={t.next[period]} disabled={rangeOf(period, day).to >= today} onClick={() => setPicked(shift(period, day, 1))}>›</button>
-          <input type="date" aria-label={t.goToDate} value={day} max={today} onChange={(e) => e.target.value && setPicked(e.target.value)} />
+          <input type="date" aria-label={t.goToDate} value={day} min={oldest} max={today} onChange={(e) => e.target.value >= oldest && e.target.value <= today && setPicked(e.target.value)} />
           {day !== today && <button type="button" className="quiet" onClick={() => setPicked(undefined)}>{t.today}</button>}
         </div>
       )}

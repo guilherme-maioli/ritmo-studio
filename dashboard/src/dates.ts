@@ -1,7 +1,7 @@
 import { t } from './i18n'
 
 // Days are 'YYYY-MM-DD' strings in the studio's time zone, so no local-time surprises.
-export type Period = 'day' | 'week' | 'month'
+export type Period = 'day' | 'week'
 export type Range = { from: string; to: string }
 
 const parse = (day: string) => new Date(day + 'T00:00:00Z')
@@ -19,15 +19,13 @@ export function addDays(day: string, n: number): string {
 
 export function rangeOf(period: Period, day: string): Range {
   if (period === 'day') return { from: day, to: day }
-  const d = parse(day)
-  if (period === 'week') {
-    const from = addDays(day, -((d.getUTCDay() + 6) % 7)) // Monday
-    return { from, to: addDays(from, 6) }
-  }
-  const y = d.getUTCFullYear()
-  const m = d.getUTCMonth()
-  return { from: format(new Date(Date.UTC(y, m, 1))), to: format(new Date(Date.UTC(y, m + 1, 0))) }
+  const from = addDays(day, -((parse(day).getUTCDay() + 6) % 7)) // Monday
+  return { from, to: addDays(from, 6) }
 }
+
+/** Days of activity the database keeps, counting today. Must match private.purge_old_segments(). */
+export const RETENTION_DAYS = 15
+export const oldestDay = (todayDay: string) => addDays(todayDay, 1 - RETENTION_DAYS)
 
 /** A day inside the next (+1) or previous (-1) period. */
 export function shift(period: Period, day: string, by: 1 | -1): string {
@@ -43,16 +41,16 @@ export function daysIn({ from, to }: Range): string[] {
 
 /**
  * Two equally long ranges to compare: this period's finished days and the same days of the
- * previous period. Today is left out because it is still running. Null when no day has finished.
+ * previous period. Today is left out because it is still running. Null when no day has finished, or
+ * when the earlier days are already deleted: a partial total would look like a real change.
  */
 export function comparison(period: Period, day: string, todayDay: string): { now: Range; before: Range } | null {
   const current = rangeOf(period, day)
   const previous = rangeOf(period, shift(period, day, -1))
+  if (todayDay <= current.from || previous.from < oldestDay(todayDay)) return null
   if (todayDay > current.to) return { now: current, before: previous }
-  if (todayDay <= current.from) return null
   const now = { from: current.from, to: addDays(todayDay, -1) }
-  const cut = addDays(previous.from, daysIn(now).length - 1)
-  return { now, before: { from: previous.from, to: cut < previous.to ? cut : previous.to } }
+  return { now, before: { from: previous.from, to: addDays(previous.from, daysIn(now).length - 1) } }
 }
 
 export function label(day: string, options: Intl.DateTimeFormatOptions): string {
@@ -60,7 +58,6 @@ export function label(day: string, options: Intl.DateTimeFormatOptions): string 
 }
 
 export function rangeLabel(period: Period, day: string): string {
-  if (period === 'month') return label(day, { month: 'long', year: 'numeric' })
   const full = { day: 'numeric', month: 'short', year: 'numeric' } as const
   if (period === 'day') return label(day, { weekday: 'short', ...full })
   const { from, to } = rangeOf(period, day)

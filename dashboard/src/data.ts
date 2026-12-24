@@ -23,6 +23,11 @@ export type SiteRow = { site: string | null; seconds: number }
 export type KnownSite = { site: string; name: string }
 export type Block = { app_name: string; site: string | null; category: Category; state: 'active' | 'idle' | 'processing'; started_at: string; ended_at: string }
 
+export type Latest = {
+  device_id: string; employee_id: string; last_seen_at: string | null
+  app_name: string | null; state: Block['state'] | null; ended_at: string | null; last_active_at: string | null
+}
+
 export const KINDS: Kind[] = ['lightroom', 'photoshop', 'other', 'processing', 'idle']
 
 export const kindOf = (b: Block): Kind => (b.state === 'active' ? b.category : b.state)
@@ -62,6 +67,29 @@ const STALE_AFTER_MS = 2 * 24 * 3600 * 1000
 export const isStale = (d: Device, now = Date.now()) =>
   !d.revoked_at && d.last_seen_at !== null && now - Date.parse(d.last_seen_at) > STALE_AFTER_MS
 
+/** From most to least telling. `away`: the Mac reports, but nobody is using it. `silent`: nothing is known. */
+const STATUSES = ['active', 'processing', 'idle', 'away', 'silent'] as const
+export type Status = (typeof STATUSES)[number]
+
+const MINUTE = 60 * 1000
+/** An upload lacks the open segment (5 min) and the time not yet known to be idle (5 min). */
+const UNSENT_MS = 11 * MINUTE
+/** Room for a slow upload or a few retries before a Mac counts as silent. */
+const LATE_MS = 10 * MINUTE
+
+export function statusOf(l: Latest, uploadMinutes: number, now = Date.now()): Status {
+  if (!l.last_seen_at || now - Date.parse(l.last_seen_at) > uploadMinutes * MINUTE + LATE_MS) return 'silent'
+  if (!l.state || !l.ended_at || Date.parse(l.last_seen_at) - Date.parse(l.ended_at) > UNSENT_MS) return 'away'
+  return l.state
+}
+
+/** One status per person: with several Macs, the most telling one, then the most recent. */
+export function currentStatus(macs: Latest[], uploadMinutes: number, now = Date.now()): (Latest & { status: Status }) | undefined {
+  return macs.map((l) => ({ ...l, status: statusOf(l, uploadMinutes, now) }))
+    .sort((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status)
+      || Date.parse(b.last_seen_at ?? '1970-01-01') - Date.parse(a.last_seen_at ?? '1970-01-01'))[0]
+}
+
 export async function must<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query
   if (error) throw new Error(error.message)
@@ -81,6 +109,8 @@ export type Studio = Awaited<ReturnType<typeof loadStudio>>
 
 export const dailySummary = (from: string, to: string) =>
   must<DayRow[]>(db.rpc('daily_summary', { p_from: from, p_to: to }))
+
+export const latestActivity = () => must<Latest[]>(db.rpc('latest_activity'))
 
 export const topApps = (employee: string, from: string, to: string) =>
   must<AppRow[]>(db.rpc('top_apps', { p_employee_id: employee, p_from: from, p_to: to }))

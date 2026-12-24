@@ -4,7 +4,7 @@ import { duration } from './dates'
 import { t } from './i18n'
 
 /** Loads data, keeping the previous result on screen while it reloads. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], everyMinutes = 5) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true })
   const latest = useRef(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -20,9 +20,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   }, deps)
   useEffect(() => {
     void run()
-    const timer = setInterval(run, 5 * 60 * 1000)
+    const timer = setInterval(run, everyMinutes * 60 * 1000)
     return () => clearInterval(timer)
-  }, [run])
+  }, [run, everyMinutes])
   return { ...state, reload: run }
 }
 
