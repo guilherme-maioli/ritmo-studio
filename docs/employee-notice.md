@@ -55,3 +55,31 @@ Nada é registrado com o Mac em repouso, bloqueado ou sem sessão iniciada.
 Um ícone de relógio na barra de menus mostra que ele está em execução. Somente [nome do administrador]
 pode ver os dados, que ficam no Supabase em [região] e são apagados após 12 meses. Para tirar dúvidas,
 ver seus dados ou pedir uma correção, fale com [nome e contato].
+
+## Español
+
+A partir del [fecha], [nombre del estudio] usará un pequeño programa llamado Ritmo en los Macs del
+estudio. Muestra cómo se reparte el tiempo de trabajo entre Lightroom, Photoshop y otras aplicaciones,
+para [finalidad, por ejemplo: planificar mejor el trabajo]. No se usa para calcular salarios.
+
+**Registra:** el nombre de la aplicación en primer plano; el nombre del sitio web en primer plano en
+Chrome y Safari (por ejemplo, `web.whatsapp.com`); si el Mac está activo, inactivo durante 5 minutos o
+más, o procesando (como en una exportación); las horas de inicio y fin; cuánto tiempo está encendida la
+pantalla; cuánto tiempo se mueve el ratón o el lápiz; y cuándo envió datos el Mac por última vez. Se
+incluyen todas las aplicaciones y sitios web, no solo los de trabajo; por eso, evita abrir sitios
+personales en estos Macs si no quieres que se registre su nombre.
+
+Las ventanas de incógnito de Chrome se registran solo como "Google Chrome". **Las ventanas privadas de
+Safari no se pueden distinguir, así que se registran los nombres de los sitios abiertos en ellas.**
+
+macOS preguntará si Ritmo puede "controlar" Chrome o Safari. Es el texto estándar de Apple: Ritmo solo
+lee la dirección de la pestaña en primer plano, guarda el nombre del sitio y descarta el resto en el
+propio Mac.
+
+**Nunca registra:** direcciones completas, títulos de páginas, búsquedas, mensajes, otras pestañas
+abiertas, nombres de archivos, lo que escribes, lo que aparece en la pantalla, por dónde pasa el cursor
+ni dónde haces clic. No registra nada con el Mac en reposo, bloqueado o sin sesión iniciada.
+
+Un icono de reloj en la barra de menús indica que está en funcionamiento. Solo [nombre del
+administrador] puede ver los datos, que se guardan en Supabase en [región] y se eliminan a los 12 meses.
+Para hacer preguntas, ver tus datos o pedir una corrección, contacta con [nombre y contacto].

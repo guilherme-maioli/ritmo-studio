@@ -18,7 +18,7 @@ Admin Mac:    dashboard in the browser -> admin login -> Supabase
 | `agent/` | Mac menu-bar app in Swift, plus build, install and uninstall scripts |
 | `supabase/` | Database tables, security rules, functions and their tests |
 | `dashboard/` | Admin website (Vite, React, TypeScript), run locally |
-| `docs/` | `setup.md` (full guide and pilot checklist), `employee-notice.md` (English and Portuguese) |
+| `docs/` | `setup.md` (full guide and pilot checklist), `employee-notice.md` (English, Portuguese and Spanish) |
 
 ## The three Macs
 
