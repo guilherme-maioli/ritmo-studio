@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { type Block, type Device, activeOf, isStale, mergeBlocks, sumExtras, sumRows, totalOf } from './data'
-import { ago, comparison, daysIn, duration, rangeOf, shift, today } from './dates'
+import { ago, comparison, daysIn, duration, rangeLabel, rangeOf, shift, today } from './dates'
+import { detect, dictionaries, setLang } from './i18n'
 
 describe('dates', () => {
   it('uses the studio day, not the computer day', () => {
@@ -58,5 +59,28 @@ describe('data', () => {
     expect(isStale({ ...d, revoked_at: '2026-12-22T00:00:00Z' }, now)).toBe(false)
     expect(isStale({ ...d, last_seen_at: null }, now)).toBe(false)
     expect(isStale({ ...d, last_seen_at: '2026-12-23T00:00:00Z' }, now)).toBe(false)
+  })
+})
+
+describe('languages', () => {
+  afterEach(() => setLang('en'))
+  it('follows the browser, with English as the fallback', () => {
+    expect(detect(['pt-PT', 'en'])).toBe('pt-BR')
+    expect(detect(['fr-FR', 'es-419', 'en'])).toBe('es')
+    expect(detect(['ja'])).toBe('en')
+    expect(detect([])).toBe('en')
+  })
+  it('formats dates and times in the chosen language', () => {
+    setLang('pt-BR')
+    expect(rangeLabel('month', '2026-12-24')).toBe('dezembro de 2026')
+    expect(duration(3900)).toBe('1h 05min')
+    setLang('es')
+    expect(rangeLabel('month', '2026-12-24')).toBe('diciembre de 2026')
+    expect(ago('2026-12-23T23:00:00Z', Date.parse('2026-12-24T00:00:00Z'))).toBe('hace 1 h')
+  })
+  it('keeps every {placeholder} in every language', () => {
+    const slots = (text: unknown) => (typeof text === 'string' ? (text.match(/\{\w+\}/g) ?? []) : [])
+    for (const texts of Object.values(dictionaries))
+      for (const [key, english] of Object.entries(dictionaries.en)) expect(slots(texts[key as keyof typeof texts]), key).toEqual(slots(english))
   })
 })

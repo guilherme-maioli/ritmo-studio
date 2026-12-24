@@ -1,6 +1,7 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { KINDS, type Kind, type Totals } from './data'
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { KINDS, type Totals } from './data'
 import { duration } from './dates'
+import { t } from './i18n'
 
 /** Loads data, keeping the previous result on screen while it reloads. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -26,11 +27,11 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 }
 
 export const ErrorNote = ({ message }: { message?: string }) =>
-  message ? <p className="note error" role="alert">Could not load the data: {message}</p> : null
+  message ? <p className="note error" role="alert">{t.loadFailed(message)}</p> : null
 
 export const Legend = () => (
   <ul className="legend">
-    {KINDS.map((k) => <li key={k.key}><i className={`fill ${k.key}`} />{k.label}</li>)}
+    {KINDS.map((k) => <li key={k}><i className={`fill ${k}`} />{t.kinds[k]}</li>)}
   </ul>
 )
 
@@ -60,11 +61,17 @@ export function useTip() {
 export const TotalsTip = ({ title, totals }: { title: string; totals: Totals }) => (
   <>
     <p>{title}</p>
-    {KINDS.map((k: { key: Kind; label: string }) => (
-      <div key={k.key}><i className={`fill ${k.key}`} /><b>{duration(totals[k.key])}</b> {k.label}</div>
+    {KINDS.map((k) => (
+      <div key={k}><i className={`fill ${k}`} /><b>{duration(totals[k])}</b> {t.kinds[k]}</div>
     ))}
   </>
 )
+
+/** Puts links, code or fields where a translated sentence has {name}. */
+export const fill = (text: string, parts: Record<string, ReactNode>) =>
+  text.split(/\{(\w+)\}/).map((piece, i) => <Fragment key={i}>{i % 2 ? parts[piece] : piece}</Fragment>)
+
+export const hourLabel = (hours: number) => `${hours.toLocaleString(t.dateLocale)}h`
 
 /** A round step so an axis has at most about five ticks. */
 export function hourTicks(maxSeconds: number): number[] {

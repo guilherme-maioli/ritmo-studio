@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 // Days are 'YYYY-MM-DD' strings in the studio's time zone, so no local-time surprises.
 export type Period = 'day' | 'week' | 'month'
 export type Range = { from: string; to: string }
@@ -54,7 +56,7 @@ export function comparison(period: Period, day: string, todayDay: string): { now
 }
 
 export function label(day: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(parse(day))
+  return new Intl.DateTimeFormat(t.dateLocale, { ...options, timeZone: 'UTC' }).format(parse(day))
 }
 
 export function rangeLabel(period: Period, day: string): string {
@@ -68,14 +70,14 @@ export function rangeLabel(period: Period, day: string): string {
 export function duration(seconds: number): string {
   const minutes = Math.round(seconds / 60)
   const h = Math.floor(minutes / 60)
-  return h ? `${h}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`
+  return h ? `${h}h ${String(minutes % 60).padStart(2, '0')}${t.minuteUnit}` : `${minutes}${t.minuteUnit}`
 }
 
 export function ago(iso: string, now = Date.now()): string {
   const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60000))
-  if (minutes < 2) return 'just now'
-  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 2) return t.justNow
+  if (minutes < 60) return t.minutesAgo(minutes)
   const hours = Math.floor(minutes / 60)
-  if (hours < 48) return `${hours} h ago`
-  return `${Math.floor(hours / 24)} days ago`
+  if (hours < 48) return t.hoursAgo(hours)
+  return t.daysAgo(Math.floor(hours / 24))
 }

@@ -1,13 +1,27 @@
 import type { Session } from '@supabase/supabase-js'
-import { type FormEvent, StrictMode, useEffect, useState } from 'react'
+import { type FormEvent, StrictMode, useEffect, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EmployeePage } from './EmployeePage'
 import { Manage } from './Manage'
 import { Overview } from './Overview'
 import { db, isConfigured, loadStudio } from './data'
 import { type Period, rangeLabel, rangeOf, shift, today as todayIn } from './dates'
+import { LANGUAGES, type Lang, lang, setLang, subscribe, t } from './i18n'
 import './styles.css'
-import { ErrorNote, useLoad } from './ui'
+import { ErrorNote, fill, useLoad } from './ui'
+
+/** Subscribes the page to language changes, so everything below is redrawn. */
+function Root() {
+  useSyncExternalStore(subscribe, () => lang)
+  if (isConfigured) return <App />
+  return <main><p className="note error">{fill(t.notSetUp, { example: <code>.env.example</code>, local: <code>.env.local</code> })}</p></main>
+}
+
+const LanguageMenu = () => (
+  <select aria-label={t.language} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+    {Object.entries(LANGUAGES).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+  </select>
+)
 
 function App() {
   const [session, setSession] = useState<Session | null>()
@@ -20,7 +34,8 @@ function App() {
 }
 
 function Login() {
-  const [error, setError] = useState<string>()
+  const [code, setCode] = useState<string>()
+  const [detail, setDetail] = useState<string>()
   const [busy, setBusy] = useState(false)
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -28,16 +43,18 @@ function Login() {
     setBusy(true)
     const result = await db.auth.signInWithPassword({ email: String(values.get('email')), password: String(values.get('password')) })
     setBusy(false)
-    setError(result.error?.message)
+    setCode(result.error?.code)
+    setDetail(result.error?.message)
   }
   return (
     <main className="login">
       <form className="card" onSubmit={submit}>
         <h1>Ritmo Studio</h1>
-        <label>Email <input name="email" type="email" autoComplete="username" required /></label>
-        <label>Password <input name="password" type="password" autoComplete="current-password" required /></label>
-        {error && <p className="note error" role="alert">{error}</p>}
-        <button disabled={busy}>Sign in</button>
+        <label>{t.email} <input name="email" type="email" autoComplete="username" required /></label>
+        <label>{t.password} <input name="password" type="password" autoComplete="current-password" required /></label>
+        {detail && <p className="note error" role="alert">{code === 'invalid_credentials' ? t.wrongLogin : detail}</p>}
+        <button disabled={busy}>{t.signIn}</button>
+        <LanguageMenu />
       </form>
     </main>
   )
@@ -57,9 +74,9 @@ function Dashboard() {
     return () => removeEventListener('hashchange', update)
   }, [])
 
-  const signOut = <button type="button" className="quiet" onClick={() => void db.auth.signOut()}>Sign out</button>
-  if (!studio) return <main>{error ? <><ErrorNote message={error} />{signOut}</> : <p className="note">Loading…</p>}</main>
-  if (!studio.isAdmin) return <main><p className="note error">This account is not an admin, so it cannot see any data.</p>{signOut}</main>
+  const signOut = <button type="button" className="quiet" onClick={() => void db.auth.signOut()}>{t.signOut}</button>
+  if (!studio) return <main>{error ? <><ErrorNote message={error} />{signOut}</> : <p className="note">{t.loading}</p>}</main>
+  if (!studio.isAdmin) return <main><p className="note error">{t.notAdmin}</p>{signOut}</main>
 
   const today = todayIn(studio.settings.time_zone)
   const day = picked ?? today
@@ -69,22 +86,23 @@ function Dashboard() {
     <main>
       <header>
         <h1><a href="#/">Ritmo Studio</a></h1>
-        <nav><a href="#/" aria-current={!isManage ? 'page' : undefined}>Overview</a><a href="#/manage" aria-current={isManage ? 'page' : undefined}>Manage</a></nav>
+        <nav><a href="#/" aria-current={!isManage ? 'page' : undefined}>{t.overview}</a><a href="#/manage" aria-current={isManage ? 'page' : undefined}>{t.manage}</a></nav>
+        <LanguageMenu />
         {signOut}
       </header>
       <ErrorNote message={error} />
       {!isManage && (
         <div className="filters">
-          <div className="segmented" role="group" aria-label="Period">
+          <div className="segmented" role="group" aria-label={t.period}>
             {(['day', 'week', 'month'] as const).map((p) => (
-              <button key={p} type="button" aria-pressed={p === period} onClick={() => setPeriod(p)}>{p[0]!.toUpperCase() + p.slice(1)}</button>
+              <button key={p} type="button" aria-pressed={p === period} onClick={() => setPeriod(p)}>{t.periods[p]}</button>
             ))}
           </div>
-          <button type="button" className="quiet" aria-label={`Previous ${period}`} onClick={() => setPicked(shift(period, day, -1))}>‹</button>
+          <button type="button" className="quiet" aria-label={t.previous[period]} onClick={() => setPicked(shift(period, day, -1))}>‹</button>
           <b>{rangeLabel(period, day)}</b>
-          <button type="button" className="quiet" aria-label={`Next ${period}`} disabled={rangeOf(period, day).to >= today} onClick={() => setPicked(shift(period, day, 1))}>›</button>
-          <input type="date" aria-label="Go to date" value={day} max={today} onChange={(e) => e.target.value && setPicked(e.target.value)} />
-          {day !== today && <button type="button" className="quiet" onClick={() => setPicked(undefined)}>Today</button>}
+          <button type="button" className="quiet" aria-label={t.next[period]} disabled={rangeOf(period, day).to >= today} onClick={() => setPicked(shift(period, day, 1))}>›</button>
+          <input type="date" aria-label={t.goToDate} value={day} max={today} onChange={(e) => e.target.value && setPicked(e.target.value)} />
+          {day !== today && <button type="button" className="quiet" onClick={() => setPicked(undefined)}>{t.today}</button>}
         </div>
       )}
       {isManage ? <Manage studio={studio} reload={reload} />
@@ -94,8 +112,4 @@ function Dashboard() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    {isConfigured ? <App /> : <main><p className="note error">Not set up yet: copy <code>.env.example</code> to <code>.env.local</code>, fill in your Supabase URL and publishable key, and start again.</p></main>}
-  </StrictMode>,
-)
+createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>)

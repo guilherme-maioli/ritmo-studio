@@ -21,21 +21,15 @@ export type AppRow = { app_id: string; app_name: string; category: Category; sec
 export type KnownApp = { app_id: string; app_name: string; category: Category }
 export type Block = { app_name: string; category: Category; state: 'active' | 'idle' | 'processing'; started_at: string; ended_at: string }
 
-export const KINDS: { key: Kind; label: string }[] = [
-  { key: 'lightroom', label: 'Lightroom' },
-  { key: 'photoshop', label: 'Photoshop' },
-  { key: 'other', label: 'Other apps' },
-  { key: 'processing', label: 'Processing' },
-  { key: 'idle', label: 'Idle' },
-]
+export const KINDS: Kind[] = ['lightroom', 'photoshop', 'other', 'processing', 'idle']
 
 export const kindOf = (b: Block): Kind => (b.state === 'active' ? b.category : b.state)
 export const activeOf = (t: Totals) => t.lightroom + t.photoshop + t.other
-export const totalOf = (t: Totals) => KINDS.reduce((sum, k) => sum + t[k.key], 0)
+export const totalOf = (t: Totals) => KINDS.reduce((sum, k) => sum + t[k], 0)
 
 export function sumRows(rows: Totals[]): Totals {
   const sum: Totals = { lightroom: 0, photoshop: 0, other: 0, processing: 0, idle: 0 }
-  for (const row of rows) for (const { key } of KINDS) sum[key] += row[key]
+  for (const row of rows) for (const key of KINDS) sum[key] += row[key]
   return sum
 }
 
